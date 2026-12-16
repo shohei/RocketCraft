@@ -54,6 +54,14 @@ pub fn title_bar(app: &mut App, ctx: &egui::Context) {
                         (c.run)(app);
                     }
                 }
+                // macOS has its own in the app menu.
+                if !cfg!(target_os = "macos") {
+                    ui.separator();
+                    if ui.button("About RocketCraft").clicked() {
+                        ui.close();
+                        open_about(app, ctx);
+                    }
+                }
             });
             if tool(ui, "save", "Save", "Save the project (Cmd/Ctrl+S).", false) {
                 app.save(false);
@@ -251,6 +259,7 @@ pub fn history_bar(app: &mut App, ctx: &egui::Context) {
 }
 
 pub fn overlays(app: &mut App, ctx: &egui::Context) {
+    about(app, ctx);
     search(app, ctx);
     // Unsaved changes.
     if let Some(i) = app.closing {
@@ -295,6 +304,33 @@ pub fn overlays(app: &mut App, ctx: &egui::Context) {
             app.toast = None;
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(300));
+    }
+}
+
+pub fn open_about(app: &mut App, ctx: &egui::Context) {
+    let icon = crate::icon();
+    let image = egui::ColorImage::from_rgba_unmultiplied([icon.width as usize, icon.height as usize], &icon.rgba);
+    app.about = Some(ctx.load_texture("about", image, egui::TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear))));
+}
+
+fn about(app: &mut App, ctx: &egui::Context) {
+    let Some(icon) = &app.about else { return };
+    let modal = egui::Modal::new("about".into()).show(ctx, |ui| {
+        ui.set_width(280.0);
+        ui.vertical_centered(|ui| {
+            ui.image((icon.id(), vec2(112.0, 112.0)));
+            ui.label(RichText::new("RocketCraft").strong().size(18.0));
+            ui.label(theme::dim(concat!("Version ", env!("CARGO_PKG_VERSION"))));
+            ui.add_space(8.0);
+            ui.label("(c) 2026 Shohei Aoki");
+            ui.label(theme::dim("License: GPL-3.0"));
+            ui.add_space(10.0);
+            ui.button("Close").clicked()
+        })
+        .inner
+    });
+    if modal.inner || modal.should_close() {
+        app.about = None;
     }
 }
 

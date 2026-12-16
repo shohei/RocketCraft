@@ -17,7 +17,7 @@ mod view;
 use eframe::egui;
 
 /// Rendered from `assets/icon.svg`.
-fn icon() -> egui::IconData {
+pub fn icon() -> egui::IconData {
     eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")).expect("the embedded icon is a valid PNG")
 }
 

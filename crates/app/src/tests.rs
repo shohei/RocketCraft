@@ -125,6 +125,22 @@ fn command_search_switches_workspace() {
 }
 
 #[test]
+fn about_shows_the_copyright_and_closes() {
+    let mut h = start(&[]);
+    if cfg!(target_os = "macos") {
+        let ctx = h.ctx.clone();
+        crate::chrome::open_about(h.state_mut(), &ctx);
+        settle(&mut h);
+    } else {
+        click(&mut h, "File");
+        click(&mut h, "About RocketCraft");
+    }
+    h.get_by_label("(c) 2026 Shohei Aoki");
+    click(&mut h, "Close");
+    assert!(h.state().about.is_none());
+}
+
+#[test]
 fn unreadable_files_are_reported() {
     let h = start(&["/nonexistent/a.ork".into(), "/nonexistent/b.txt".into()]);
     assert!(h.state().toast.as_ref().is_some_and(|t| t.1));

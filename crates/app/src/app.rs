@@ -16,6 +16,8 @@ pub struct App {
     /// Message, whether it is a problem, and when it disappears.
     pub toast: Option<(String, bool, f64)>,
     pub closing: Option<usize>,
+    /// The app icon, while the About window is open.
+    pub about: Option<egui::TextureHandle>,
     quit: bool,
     shot: Option<(PathBuf, u32)>,
 }
@@ -151,6 +153,7 @@ impl App {
             search: None,
             toast: None,
             closing: None,
+            about: None,
             quit: false,
             shot: None,
         };
