@@ -60,7 +60,6 @@ pub enum State {
 struct Shared {
     state: Mutex<State>,
     done: AtomicU64,
-    cancel: AtomicBool,
 }
 
 impl Shared {
@@ -78,6 +77,8 @@ pub struct Updater {
     pub auto: Option<bool>,
     ask: bool,
     next: Option<Instant>,
+    /// Stops the running installation.
+    cancel: Arc<AtomicBool>,
     /// Close the app as soon as the new version is in place.
     restart: bool,
     /// Start the new version when the app exits.
@@ -127,20 +128,24 @@ impl Updater {
     fn install(&mut self, ctx: &egui::Context, r: Release) {
         let Some(package) = r.package.clone() else { return };
         self.shared.done.store(0, Ordering::Relaxed);
-        self.shared.cancel.store(false, Ordering::Relaxed);
+        self.cancel = Default::default();
         self.shared.set(State::Installing(r.clone()));
         self.restart = true;
-        let (shared, ctx) = (self.shared.clone(), ctx.clone());
+        let (shared, cancel, ctx) = (self.shared.clone(), self.cancel.clone(), ctx.clone());
         std::thread::spawn(move || {
             let progress = |n| {
-                shared.done.store(n, Ordering::Relaxed);
-                ctx.request_repaint();
-                !shared.cancel.load(Ordering::Relaxed)
+                let go = !cancel.load(Ordering::Relaxed);
+                if go {
+                    shared.done.store(n, Ordering::Relaxed);
+                    ctx.request_repaint();
+                }
+                go
             };
             let result = Target::current().and_then(|t| install(&package, &r.version, &t, &progress));
             shared.set(match result {
                 Ok(()) => State::Installed(r.version),
-                Err(_) if shared.cancel.load(Ordering::Relaxed) => State::Available(r),
+                // The window already went back to the offer.
+                Err(_) if cancel.load(Ordering::Relaxed) => return,
                 Err(e) => State::Failed(e, Some(r)),
             });
             ctx.request_repaint();
@@ -246,7 +251,9 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 ui.add(egui::ProgressBar::new(done as f32 / all.max(1) as f32).text(text).fill(theme::ACCENT_DARK));
                 ui.add_space(8.0);
                 if ui.add_enabled(done < all, egui::Button::new("Cancel")).clicked() {
-                    app.updater.shared.cancel.store(true, Ordering::Relaxed);
+                    app.updater.cancel.store(true, Ordering::Relaxed);
+                    app.updater.restart = false;
+                    app.updater.shared.set(State::Available(r.clone()));
                 }
             }
             State::Installed(v) => {
@@ -346,9 +353,19 @@ fn save_checks(path: &Path, on: bool) -> Result<(), String> {
 // ---- GitHub ----
 
 fn get(url: &str, limit: Duration) -> Result<ureq::Body, String> {
+    let answer = Duration::from_secs(15);
+    // A connection sometimes goes silent; a second one usually works.
+    ask(url, limit, answer).or_else(|_| ask(url, limit, answer))
+}
+
+/// `answer` limits each wait before the body starts, `limit` everything.
+fn ask(url: &str, limit: Duration, answer: Duration) -> Result<ureq::Body, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .https_only(true)
-        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_resolve(Some(answer))
+        .timeout_connect(Some(answer))
+        .timeout_send_request(Some(answer))
+        .timeout_recv_response(Some(answer))
         .timeout_global(Some(limit))
         .user_agent("RocketCraft")
         .build()
@@ -467,13 +484,17 @@ impl Target {
     }
 }
 
+const TEMP: &str = ".rocketcraft-update-";
+
 /// A folder of our own, removed when dropped.
 struct Temp(PathBuf);
 
 impl Temp {
     /// In `dir`, so that moving things out of it is a rename.
     fn new(dir: &Path) -> Result<Temp, String> {
-        let p = dir.join(format!(".rocketcraft-update-{}", std::process::id()));
+        // A cancelled run may still be using its folder.
+        static RUN: AtomicU64 = AtomicU64::new(0);
+        let p = dir.join(format!("{TEMP}{}-{}", std::process::id(), RUN.fetch_add(1, Ordering::Relaxed)));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir(&p).map_err(|e| format!("Cannot write to {}: {e}", dir.display()))?;
         Ok(Temp(p))
@@ -490,7 +511,7 @@ fn install(p: &Package, version: &str, target: &Target, progress: &dyn Fn(u64) -
     let (Target::Bundle(path) | Target::Exe(path)) = target;
     let temp = Temp::new(path.parent().ok_or("The app has no folder.")?)?;
     let file = temp.0.join("package");
-    receive(get(&p.url, Duration::from_secs(1800))?.into_reader(), &file, p, progress)?;
+    receive(get(&p.url, Duration::from_secs(900))?.into_reader(), &file, p, progress)?;
     match target {
         Target::Bundle(app) => {
             let new = temp.0.join("new.app");
@@ -515,8 +536,17 @@ fn old_exe(p: &Path) -> PathBuf {
     p.with_extension("exe.old")
 }
 
-/// Delete what an update on Windows had to leave behind.
+/// Delete what earlier updates left behind: the replaced programs on Windows, and the folder of
+/// an update that was cut off.
 fn clean() {
+    if let Ok(Target::Bundle(path) | Target::Exe(path)) = Target::current() {
+        for e in path.parent().and_then(|d| d.read_dir().ok()).into_iter().flatten().flatten() {
+            let old = e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|a| a > Duration::from_secs(3600)));
+            if old && e.file_name().to_string_lossy().starts_with(TEMP) {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    }
     if cfg!(windows) {
         if let Ok(exe) = std::env::current_exe() {
             let _ = std::fs::remove_file(old_exe(&exe));
@@ -656,6 +686,16 @@ mod tests {
         assert_eq!(read("a.exe.old"), "old");
         assert!(unpack_exe(&at("p.zip"), "missing.exe", &at("c")).is_err());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_silent_server_does_not_hold_the_update() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("https://{}/", l.local_addr().unwrap());
+        std::thread::spawn(move || l.incoming().collect::<Vec<_>>());
+        let begin = Instant::now();
+        assert!(ask(&url, Duration::from_secs(60), Duration::from_secs(1)).is_err());
+        assert!(begin.elapsed() < Duration::from_secs(5), "{:?}", begin.elapsed());
     }
 
     #[test]

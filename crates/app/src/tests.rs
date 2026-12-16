@@ -219,6 +219,19 @@ fn a_newer_release_is_offered_but_never_forced() {
 }
 
 #[test]
+fn cancelling_an_update_answers_at_once() {
+    use crate::update::{Release, State};
+    let mut h = start(&[]);
+    let r = Release { version: "99.0.0".into(), notes: String::new(), package: None };
+    // No thread runs here, as when the server is silent.
+    h.state().updater.set(State::Installing(r));
+    h.state_mut().updater.open = true;
+    settle(&mut h);
+    click(&mut h, "Cancel");
+    h.get_by_label("RocketCraft 99.0.0 is available");
+}
+
+#[test]
 fn cancelling_the_close_also_cancels_the_restart() {
     let mut h = start(&[]);
     h.state_mut().updater.relaunch = true;
