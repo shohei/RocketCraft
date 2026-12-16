@@ -1,0 +1,16 @@
+[package]
+name = "rocketcraft"
+description = "Integrated solid-motor and rocket flight design"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+rc-motor.workspace = true
+rc-flight.workspace = true
+serde_json.workspace = true
+eframe = "0.33"
+egui_plot = "0.34"
+rfd = "0.15"
+png = "0.18"
+[dev-dependencies]
+egui_kittest = "0.33"

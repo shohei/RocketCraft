@@ -1,0 +1,10 @@
+[package]
+description = "Command-line motor and flight simulation"
+name = "rocketcraft-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+rc-motor.workspace = true
+rc-flight.workspace = true
+serde_json.workspace = true
