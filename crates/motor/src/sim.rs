@@ -40,7 +40,12 @@ pub struct MotorResult {
     pub regression: Vec<Vec<f64>>,
     pub web: Vec<Vec<f64>>,
     pub mach: Vec<Vec<f64>>,
+    /// Aft port to throat area, or `None` when the aft grain has no port.
     pub port_ratio: Option<f64>,
+    /// Thrust coefficient at the average pressure with the initial throat,
+    /// without and with the nozzle losses.
+    pub ideal_cf: f64,
+    pub delivered_cf: f64,
 }
 
 fn peak(v: &[f64]) -> f64 {
@@ -69,6 +74,18 @@ impl MotorResult {
     pub fn peak_kn(&self) -> f64 {
         peak(&self.kn)
     }
+    pub fn initial_kn(&self) -> f64 {
+        self.kn.first().copied().unwrap_or(0.0)
+    }
+    /// Percent of the space inside the grains' outer diameter filled before the burn.
+    pub fn initial_volume_loading(&self) -> f64 {
+        self.volume_loading.first().copied().unwrap_or(0.0)
+    }
+    /// Index of the grain that sees the highest mass flux.
+    pub fn peak_mass_flux_grain(&self) -> Option<usize> {
+        let top = self.peak_mass_flux();
+        self.mass_flux.iter().find_map(|v| v.iter().position(|f| *f == top && top > 0.0))
+    }
     pub fn peak_mass_flux(&self) -> f64 {
         self.mass_flux.iter().map(|v| peak(v)).fold(0.0, f64::max)
     }
@@ -96,6 +113,11 @@ impl MotorResult {
             order /= 26;
         }
         format!("{letters}{:.0}", self.average_thrust())
+    }
+    /// How far the impulse lies between the bottom (0) and top (1) of its letter class.
+    pub fn class_fraction(&self) -> f64 {
+        let i = self.impulse() / 1.25;
+        if i < 1.0 { 0.0 } else { i / 2f64.powf(i.log2().floor()) - 1.0 }
     }
     pub fn has_errors(&self) -> bool {
         self.alerts.iter().any(|a| a.level == Level::Error)
@@ -134,6 +156,12 @@ impl MotorResult {
         }
         s
     }
+}
+
+/// A value next to its limit, with enough decimals to tell them apart.
+fn versus(value: f64, limit: f64, decimals: usize) -> (String, String) {
+    let at = |d: usize| (format!("{value:.d$}"), format!("{limit:.d$}"));
+    (decimals..decimals + 6).map(at).find(|(v, l)| v != l).unwrap_or_else(|| at(decimals))
 }
 
 /// Core Mach number from the compressible mass-flux relation (subsonic branch).
@@ -249,9 +277,10 @@ pub fn simulate(motor: &Motor) -> MotorResult {
 
     r.port_ratio = grains[n - 1].port_area(0.0).map(|a| a / circle_area(noz.throat));
     if let Some(ratio) = r.port_ratio.filter(|x| *x < cfg.min_port_throat) {
+        let (v, l) = versus(ratio, cfg.min_port_throat, 2);
         r.alerts.push(Alert::new(
             Level::Warning,
-            format!("Initial port/throat ratio {ratio:.3} is below {:.3}", cfg.min_port_throat),
+            format!("Initial port/throat ratio is {v} (min {l})"),
             "Nozzle",
         ));
     }
@@ -302,31 +331,53 @@ pub fn simulate(motor: &Motor) -> MotorResult {
     }
     r.success = true;
 
-    let mut warn = |cond: bool, text: &str, loc: &str| {
+    let pc = r.average_pressure();
+    let k = prop.tab(pc).k;
+    let pe = noz.exit_pressure(k, pc);
+    r.ideal_cf = noz.ideal_cf(pc, cfg.ambient_pressure, k, 0.0, pe);
+    r.delivered_cf = noz.adjusted_cf(pc, cfg.ambient_pressure, k, 0.0, pe);
+
+    let (flux, pmax, mach) = (r.peak_mass_flux(), r.peak_pressure(), r.peak_mach());
+    let flux_grain = r.peak_mass_flux_grain().map_or(String::new(), |g| format!(" in grain {}", g + 1));
+    let mut warn = |cond: bool, text: String, loc: &str| {
         if cond {
             r.alerts.push(Alert::new(Level::Warning, text, loc));
         }
     };
-    let (flux, pmax, mach) = (
-        r.mass_flux.iter().map(|v| peak(v)).fold(0.0, f64::max),
-        peak(&r.pressure),
-        r.mach.iter().map(|v| peak(v)).fold(0.0, f64::max),
-    );
     let separated = r.exit_pressure.iter().filter(|p| **p < cfg.ambient_pressure * cfg.sep_pressure_ratio).count();
-    warn(flux > cfg.max_mass_flux, "Peak mass flux is above the configured limit", "Motor");
-    warn(pmax > cfg.max_pressure, "Peak pressure is above the configured limit", "Motor");
-    warn(mach >= 1.0, "Core flow chokes (Mach 1 reached in a grain)", "Motor");
-    warn(mach < 1.0 && mach > cfg.max_mach, "Core Mach number is above the configured limit", "Motor");
+    let (v, l) = versus(flux, cfg.max_mass_flux, 0);
+    warn(flux > cfg.max_mass_flux, format!("Peak mass flux{flux_grain} is {v} kg/(m²·s) (max {l})"), "Motor");
+    let (v, l) = versus(pmax / 1e6, cfg.max_pressure / 1e6, 2);
+    warn(pmax > cfg.max_pressure, format!("Peak pressure is {v} MPa (max {l})"), "Motor");
+    let (v, l) = versus(mach, cfg.max_mach, 2);
+    warn(mach >= 1.0, format!("Core flow chokes: Mach 1 reached in a grain (max {l})"), "Motor");
+    warn(mach < 1.0 && mach > cfg.max_mach, format!("Peak core Mach number is {v} (max {l})"), "Motor");
+    let part = separated as f64 / r.exit_pressure.len() as f64;
+    let (v, l) = versus(part * 100.0, cfg.flow_separation_warn * 100.0, 0);
     warn(
-        separated as f64 / r.exit_pressure.len() as f64 > cfg.flow_separation_warn,
-        "Low exit pressure: nozzle flow may separate",
+        part > cfg.flow_separation_warn,
+        format!(
+            "Nozzle flow may separate: exit pressure is below {:.1} kPa for {v}% of the burn (max {l}%)",
+            cfg.ambient_pressure * cfg.sep_pressure_ratio / 1e3
+        ),
         "Nozzle",
     );
-    warn(
-        r.pressure.iter().any(|p| *p > 0.0 && !prop.covers(*p)),
-        "Chamber pressure left the propellant's characterised range",
-        "Propellant",
-    );
+    let outside: Vec<f64> = r.pressure.iter().copied().filter(|p| *p > 0.0 && !prop.covers(*p)).collect();
+    if let Some(low) = outside.iter().copied().reduce(f64::min) {
+        let from = prop.tabs.iter().map(|t| t.min_pressure).fold(f64::INFINITY, f64::min);
+        let to = prop.tabs.iter().map(|t| t.max_pressure).fold(0.0, f64::max);
+        let high = peak(&outside);
+        let text = if high >= to {
+            let (v, l) = versus(high / 1e6, to / 1e6, 2);
+            format!("Chamber pressure reaches {v} MPa, above the propellant's characterised range (max {l})")
+        } else if low <= from {
+            let (v, l) = versus(low / 1e6, from / 1e6, 2);
+            format!("Chamber pressure falls to {v} MPa, below the propellant's characterised range (min {l})")
+        } else {
+            format!("Chamber pressure of {:.2} MPa falls in a gap between the propellant's pressure ranges", high / 1e6)
+        };
+        warn(true, text, "Propellant");
+    }
     if r.average_thrust() < cfg.burnout_thrust {
         r.alerts.push(error("The motor produced no thrust; check Kn, pressure and expansion ratio", "Motor"));
     }

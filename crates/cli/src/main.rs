@@ -46,6 +46,14 @@ fn print_burn(m: &Motor, r: &MotorResult) {
     println!("  Burn time         {:10.3} s", r.burn_time());
     println!("  Chamber pressure  {:10.3} MPa (peak {:.3} MPa)", r.average_pressure() / 1e6, r.peak_pressure() / 1e6);
     println!("  Propellant        {:10.4} kg, Isp {:.1} s", r.propellant_mass(), r.isp());
+    println!("  Class position    {:10.0} %", r.class_fraction() * 100.0);
+    println!("  Initial Kn        {:10.1}     (peak {:.1})", r.initial_kn(), r.peak_kn());
+    println!("  Volume loading    {:10.2} %", r.initial_volume_loading());
+    if let Some(p) = r.port_ratio {
+        println!("  Port/throat       {p:10.3}");
+        println!("  Peak mass flux    {:10.1} kg/(m²·s)", r.peak_mass_flux());
+    }
+    println!("  Thrust coeff.     {:10.3}     (ideal {:.3})", r.delivered_cf, r.ideal_cf);
     for a in &r.alerts {
         let level = if a.level == Level::Error { "ERROR" } else { "warning" };
         println!("  {level}: {} {}", a.text, a.location);

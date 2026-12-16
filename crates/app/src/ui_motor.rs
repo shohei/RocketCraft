@@ -328,7 +328,8 @@ fn now(d: &Doc) -> Option<(usize, Vec<f64>, bool)> {
 
 pub fn stage(app: &mut App, ui: &mut Ui, body: Rect, stage: Rect) {
     let d = app.doc();
-    let split = stage.top() + stage.height() * 0.52;
+    // Small windows give the summary and chart the room they need first.
+    let split = stage.bottom() - (stage.height() * 0.48).max(285.0).min(stage.height() * 0.64);
     let upper = Rect::from_min_max(stage.min, pos2(stage.right(), split - 6.0));
     let lower = Rect::from_min_max(pos2(stage.left(), split), stage.max);
     let state = now(d);
@@ -352,24 +353,7 @@ fn plots(d: &mut Doc, ui: &mut Ui) {
         return;
     };
     let r = &b.result;
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(r.designation()).strong().size(18.0).color(theme::ACCENT));
-        for (name, v) in [
-            ("Impulse", format!("{:.0} N·s", r.impulse())),
-            ("Average", format!("{:.0} N", r.average_thrust())),
-            ("Burn", format!("{:.2} s", r.burn_time())),
-            ("Peak pressure", format!("{:.2} MPa", r.peak_pressure() / 1e6)),
-            ("Isp", format!("{:.0} s", r.isp())),
-            ("Propellant", format!("{:.0} g", r.propellant_mass() * 1e3)),
-        ] {
-            ui.add_space(5.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(theme::dim(name).size(10.5));
-                ui.label(RichText::new(v).size(13.0));
-            });
-        }
-    });
+    summary(ui, r);
     ui.horizontal_wrapped(|ui| {
         for (i, n) in PLOTS.iter().enumerate() {
             if ui.selectable_label(d.motor_plot == i, *n).clicked() {
@@ -381,6 +365,61 @@ fn plots(d: &mut Doc, ui: &mut Ui) {
     let unit = ["N", "MPa", "", "kg/(m²·s)", "mm", "g"][d.motor_plot];
     let label = if unit.is_empty() { PLOTS[d.motor_plot].to_string() } else { format!("{} ({unit})", PLOTS[d.motor_plot]) };
     chart(ui, ("motor", d.motor_plot, d.design), &label, lines, d.time, &[]);
+}
+
+/// Every headline number of the burn, in as many aligned columns as fit.
+fn summary(ui: &mut Ui, r: &MotorResult) {
+    let ported = |text: String| if r.port_ratio.is_some() { text } else { "–".into() };
+    let flux_grain = r.peak_mass_flux_grain().map_or(String::new(), |g| format!(" Highest in grain {}.", g + 1));
+    let cells: [(&str, String, &str); 12] = [
+        ("Impulse", format!("{:.0} N·s", r.impulse()), "Total impulse."),
+        ("Average thrust", format!("{:.0} N", r.average_thrust()), "Mean thrust over the burn."),
+        ("Burn", format!("{:.2} s", r.burn_time()), "Burn time."),
+        ("Isp", format!("{:.0} s", r.isp()), "Delivered specific impulse."),
+        ("Propellant", format!("{:.0} g", r.propellant_mass() * 1e3), "Propellant mass before the burn."),
+        ("Volume loading", format!("{:.2}%", r.initial_volume_loading()), "Share of the grains' outer volume that is propellant before the burn."),
+        ("Average pressure", format!("{:.2} MPa", r.average_pressure() / 1e6), "Mean chamber pressure over the burn."),
+        ("Peak pressure", format!("{:.2} MPa", r.peak_pressure() / 1e6), "Highest chamber pressure."),
+        ("Kn initial / peak", format!("{:.0} / {:.0}", r.initial_kn(), r.peak_kn()), "Burning area over throat area."),
+        ("Port/throat", ported(format!("{:.2}", r.port_ratio.unwrap_or(0.0))), "Aft grain's port area over throat area before the burn."),
+        ("Cf ideal / actual", format!("{:.2} / {:.2}", r.ideal_cf, r.delivered_cf), "Thrust coefficient at the average pressure, without and with nozzle losses."),
+        ("Peak mass flux", ported(format!("{:.0} kg/(m²·s)", r.peak_mass_flux())), &format!("Highest mass flux in any core.{flux_grain}")),
+    ];
+    ui.horizontal_top(|ui| {
+        let space = ui.spacing().item_spacing.x;
+        let name = r.designation();
+        let class: String = name.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+        let cell = ui.allocate_ui(vec2(74.0, 30.0), |ui| {
+            ui.set_width(74.0);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.label(RichText::new(&name).strong().size(18.0).color(theme::ACCENT));
+                if r.impulse() >= 1.25 {
+                    ui.label(theme::dim(format!("{:.0}% of {class}", r.class_fraction() * 100.0)).size(10.5));
+                }
+            });
+        });
+        theme::tip(cell.response, &name, "Class letter and average thrust. The percentage is how far the impulse lies between the bottom and top of the class.");
+        let columns = [6, 4, 3, 2].into_iter().find(|n| ui.available_width() / *n as f32 >= 98.0).unwrap_or(2);
+        let w = ui.available_width() / columns as f32 - space;
+        ui.vertical(|ui| {
+            for line in cells.chunks(columns) {
+                ui.horizontal(|ui| {
+                    for (name, v, text) in line {
+                        let cell = ui.allocate_ui(vec2(w, 28.0), |ui| {
+                            ui.set_width(w);
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 0.0;
+                                ui.label(theme::dim(*name).size(10.5));
+                                ui.label(RichText::new(v).size(13.0));
+                            });
+                        });
+                        theme::tip(cell.response, name, text);
+                    }
+                });
+            }
+        });
+    });
 }
 
 /// Shared chart style: one y axis, a legend only when there is something to tell apart.
