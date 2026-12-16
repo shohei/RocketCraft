@@ -151,7 +151,7 @@ pub fn choice<T: PartialEq + Clone>(ui: &mut Ui, label: &str, v: &mut T, all: &[
     row(ui, label, |ui| {
         let now = all.iter().find(|a| a.0 == *v).map_or("—", |a| a.1.as_str());
         let mut changed = false;
-        egui::ComboBox::from_id_salt(label).selected_text(now).width(ui.available_width().min(140.0)).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt(label).selected_text(now).truncate().width(ui.available_width().min(140.0)).show_ui(ui, |ui| {
             for (item, name) in all {
                 if ui.selectable_label(item == v, name).clicked() && item != v {
                     *v = item.clone();
@@ -164,14 +164,19 @@ pub fn choice<T: PartialEq + Clone>(ui: &mut Ui, label: &str, v: &mut T, all: &[
 }
 
 pub fn name(ui: &mut Ui, label: &str, v: &mut String) {
+    name_or(ui, label, v, "");
+}
+
+/// A text row that says what an empty value means.
+pub fn name_or(ui: &mut Ui, label: &str, v: &mut String, empty: &str) {
     row(ui, label, |ui| {
-        let r = ui.add(egui::TextEdit::singleline(v).desired_width(ui.available_width().min(140.0)));
+        let r = ui.add(egui::TextEdit::singleline(v).hint_text(empty).desired_width(ui.available_width().min(140.0)));
         ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(label));
     });
 }
 
 pub fn value(ui: &mut Ui, label: &str, text: impl Into<String>) {
-    row(ui, label, |ui| ui.label(RichText::new(text).color(TEXT).size(12.5)));
+    row(ui, label, |ui| ui.add(egui::Label::new(RichText::new(text).color(TEXT).size(12.5)).wrap()));
 }
 
 pub fn notice(ui: &mut Ui, color: Color32, text: &str) {

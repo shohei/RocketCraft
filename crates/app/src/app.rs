@@ -3,6 +3,7 @@ use crate::doc::{Doc, MotorPart, Space};
 use crate::{chrome, theme, ui_flight, ui_motor, ui_rocket};
 use eframe::egui::{self, Key, Modifiers};
 use rc_flight::project::{Design, Project, Sim};
+use rc_flight::static_test::StaticTest;
 use rc_flight::*;
 use rc_motor::{ric, Grain, Motor};
 use std::collections::BTreeMap;
@@ -45,6 +46,9 @@ pub fn ribbon(space: Space) -> &'static [Tab] {
     }
 }
 
+const SAVE_ENG: Cmd = cmd("motor.eng", "Save .eng", "export",
+    "Export a RASP thrust curve for OpenRocket and other programs. It includes the case size and mass.", App::export_eng);
+
 static MOTOR: &[Tab] = &[
     Tab("Design", &[
         Group("Motor", &[
@@ -65,6 +69,7 @@ static MOTOR: &[Tab] = &[
         ]),
         Group("Rocket", &[cmd("motor.install", "Use in Rocket", "install",
             "Put this motor in the rocket and fly it. Later motor edits update the flight by themselves.", App::install)]),
+        Group("Export", &[SAVE_ENG]),
     ]),
     Tab("Manage", &[
         Group("Motor", &[
@@ -73,16 +78,32 @@ static MOTOR: &[Tab] = &[
         ]),
         Group("Export", &[
             cmd("motor.ric", "Save .ric", "export", "Save for openMotor.", App::export_ric),
-            cmd("motor.eng", "Save .eng", "export", "Save a RASP thrust curve for other programs.", App::export_eng),
+            SAVE_ENG,
             cmd("motor.csv", "Burn CSV", "export", "Save every simulated channel.", App::export_burn),
         ]),
+    ]),
+    Tab("Static Test", &[
+        Group("Measurement", &[
+            cmd("test.open", "Open Test CSV", "import",
+                "Load thrust recorded on a test stand, and compare it with this motor.", |a| a.pick("Static test", &["csv", "txt"])),
+            cmd("test.show", "Compare", "limits", "Show the measured and simulated numbers side by side.", App::show_test),
+            cmd("test.delete", "Remove", "delete", "Remove the static test from this motor.", App::delete_test),
+        ]),
+        Group("Rocket", &[cmd("test.fly", "Fly Measured", "install",
+            "Put this motor in the rocket and fly it on the measured thrust.", App::fly_test)]),
+        Group("Export", &[cmd("test.eng", "Save Measured .eng", "export",
+            "Export the measured thrust as a RASP curve, with the propellant mass and case of this design.", App::export_test)]),
     ]),
 ];
 
 static ROCKET: &[Tab] = &[
     Tab("Design", &[
-        Group("Rocket", &[cmd("rocket.import", "Open .ork", "import",
-            "Open an OpenRocket design. The motors designed here are kept.", |a| a.pick("OpenRocket design", &["ork"]))]),
+        Group("Rocket", &[
+            cmd("rocket.import", "Open .ork", "import",
+                "Open an OpenRocket design. The motors designed here are kept.", |a| a.pick("OpenRocket design", &["ork"])),
+            cmd("rocket.export", "Save .ork", "export",
+                "Export the rocket, its motors and flights for OpenRocket.", App::export_ork),
+        ]),
         Group("Airframe", &[
             cmd("rocket.stage", "Stage", "stage", "Add a booster stage at the bottom.", App::add_stage),
             cmd("rocket.nose", "Nose Cone", "nose", "Add a nose cone.", |a| a.add_part("nose")),
@@ -138,8 +159,8 @@ static FLIGHT: &[Tab] = &[Tab("Simulate", &[
 pub static FILE: &[Cmd] = &[
     cmd("file.new", "New", "new", "Start an empty project.", |a| a.open_doc(Doc::new("Untitled", Project::default()))),
     cmd("file.example", "Open Example", "rocket", "A motor and the rocket it flies in.", |a| a.open_doc(Doc::new("Example", Project::example()))),
-    cmd("file.open", "Open...", "open", "Open a project, .ric, .ork, .eng or .rse file.",
-        |a| a.pick("Motor, rocket or project", &["rcraft", "ric", "ork", "eng", "rse"])),
+    cmd("file.open", "Open...", "open", "Open a project, .ric, .ork, .eng, .rse or static test .csv file.",
+        |a| a.pick("Motor, rocket or project", &["rcraft", "ric", "ork", "eng", "rse", "csv"])),
     cmd("file.save", "Save", "save", "Save the project.", |a| { a.save(false); }),
     cmd("file.saveas", "Save As...", "save", "Save the project under a new name.", |a| { a.save(true); }),
 ];
@@ -190,7 +211,7 @@ impl App {
 
     // ---- files ----
 
-    fn pick(&mut self, what: &str, ext: &[&str]) {
+    pub fn pick(&mut self, what: &str, ext: &[&str]) {
         if let Some(p) = rfd::FileDialog::new().add_filter(what, ext).pick_file() {
             self.open(&p);
         }
@@ -250,7 +271,19 @@ impl App {
                 }
                 self.say(format!("Loaded {n} thrust curve(s). Choose one in a motor mount."), false);
             }
-            _ => return Err("RocketCraft opens .rcraft, .ric, .ork, .eng and .rse files".into()),
+            "csv" | "txt" => {
+                let mut test = StaticTest::parse(&String::from_utf8_lossy(&read()?), &stem)?;
+                let d = self.doc();
+                let x = d.project.designs.get_mut(d.design).ok_or("Add the motor that was tested first")?;
+                test.fly = x.test.as_ref().is_some_and(|t| t.fly);
+                x.test = Some(test);
+                let name = x.motor.name.clone();
+                d.mark(format!("Open static test {stem}"), "import");
+                d.space = Space::Motor;
+                self.show_test();
+                self.say(format!("Static test of {name} loaded. 'Fly Measured' uses it in the rocket."), false);
+            }
+            _ => return Err("RocketCraft opens .rcraft, .ric, .ork, .eng, .rse and static test .csv files".into()),
         }
         Ok(())
     }
@@ -277,18 +310,26 @@ impl App {
         }
     }
 
-    fn export(&mut self, ext: &str, name: &str, data: Result<String, String>) {
+    /// Ask where to write, and report how it went. True once the file exists.
+    fn export(&mut self, ext: &str, name: &str, data: Result<impl AsRef<[u8]>, String>) -> bool {
         let data = match data {
             Ok(d) => d,
-            Err(e) => return self.say(e, true),
+            Err(e) => {
+                self.say(e, true);
+                return false;
+            }
         };
         let file = format!("{}.{ext}", name.replace(['/', '\\', ':'], "-"));
         if let Some(p) = rfd::FileDialog::new().add_filter(ext, &[ext]).set_file_name(file).save_file() {
             match std::fs::write(&p, data) {
-                Ok(()) => self.say(format!("Wrote {}", p.display()), false),
+                Ok(()) => {
+                    self.say(format!("Wrote {}", p.display()), false);
+                    return true;
+                }
                 Err(e) => self.say(format!("Cannot write the file: {e}"), true),
             }
         }
+        false
     }
 
     fn with_burn(&mut self, ext: &str, f: impl Fn(&rc_flight::project::Burn) -> Result<String, String>) {
@@ -303,10 +344,37 @@ impl App {
         self.with_burn("ric", |b| Ok(ric::write(&b.motor)));
     }
     fn export_eng(&mut self) {
-        self.with_burn("eng", |b| b.curve.as_ref().map(|c| c.to_eng()).map_err(Clone::clone));
+        self.with_burn("eng", |b| b.theory.as_ref().map(|c| c.to_eng()).map_err(Clone::clone));
     }
     fn export_burn(&mut self) {
         self.with_burn("csv", |b| Ok(b.result.csv()));
+    }
+    fn export_test(&mut self) {
+        let none = || "This motor has no static test. Open its CSV file first.".to_string();
+        self.with_burn("eng", |b| b.measured.clone().ok_or_else(none)?.map(|c| c.to_eng()));
+    }
+    fn export_ork(&mut self) {
+        let d = self.doc();
+        if d.stale() {
+            return self.say("Still simulating. Try again in a moment.", true);
+        }
+        let (name, curves) = (d.project.rocket.name.clone(), d.curves());
+        match ork_save::save(&d.project.rocket, &curves, &d.project.sims) {
+            Err(e) => self.say(e, true),
+            Ok(e) => {
+                if self.export("ork", &name, Ok(e.bytes)) && !(e.notes.is_empty() && e.motors.is_empty()) {
+                    let mut text = vec!["Wrote the OpenRocket design.".to_string()];
+                    if !e.motors.is_empty() {
+                        text.push(format!(
+                            "OpenRocket 24.12 and earlier do not read thrust curves from .ork files: also give it the .eng file of {}.",
+                            e.motors.join(", ")
+                        ));
+                    }
+                    text.extend(e.notes);
+                    self.say(text.join("\n"), true);
+                }
+            }
+        }
     }
     fn export_flight(&mut self) {
         let d = self.doc();
@@ -315,8 +383,34 @@ impl App {
         }
         let name = d.project.sims.get(d.sim).map_or("flight".into(), |s| s.name.clone());
         match d.flight().cloned() {
-            Some(f) => self.export("csv", &name, f.map(|f| f.csv())),
+            Some(f) => {
+                self.export("csv", &name, f.map(|f| f.csv()));
+            }
             None => self.say("There is no flight to export", true),
+        }
+    }
+
+    // ---- static tests ----
+
+    pub fn show_test(&mut self) {
+        let d = self.doc();
+        d.part = MotorPart::Test;
+        d.motor_plot = 0;
+    }
+    fn delete_test(&mut self) {
+        if self.design().is_some_and(|x| x.test.take().is_some()) {
+            self.doc().mark("Remove static test", "delete");
+        } else {
+            self.say("This motor has no static test", true);
+        }
+    }
+    fn fly_test(&mut self) {
+        match self.design().and_then(|x| x.test.as_mut()) {
+            None => self.say("This motor has no static test. Open its CSV file first.", true),
+            Some(t) => {
+                t.fly = true;
+                self.install();
+            }
         }
     }
 
@@ -383,9 +477,10 @@ impl App {
 
     fn copy_motor(&mut self) {
         if let Some(x) = self.design() {
-            let mut m = x.motor.clone();
+            let (mut m, test) = (x.motor.clone(), x.test.clone());
             m.name += " copy";
             self.add_motor(m);
+            self.design().unwrap().test = test;
         }
     }
 
@@ -410,6 +505,8 @@ impl App {
         let d = self.doc();
         let Some(x) = d.project.designs.get(d.design) else { return self.say("Add a motor first", true) };
         let (key, name, dia) = (x.key(), x.motor.name.clone(), x.motor.hardware.case_diameter);
+        let measured = x.test.as_ref().is_some_and(|t| t.fly);
+        let estimate = x.motor.hardware.has_estimated_mass().then_some(x.motor.hardware.mass);
         let chosen = d.component.filter(|c| d.project.rocket.find(*c).is_some_and(|c| c.mount().is_some()));
         let Some(mount) = chosen.or_else(|| d.project.suggest_mount(dia)) else {
             return self.say("The rocket has no motor mount. Add one in the Rocket workspace.", true);
@@ -423,7 +520,14 @@ impl App {
         d.space = Space::Flight;
         d.time = None;
         let place = d.project.rocket.find(mount).map_or(String::new(), |c| c.name.clone());
-        self.say(format!("{name} is in '{place}'. Motor edits now update this flight."), false);
+        match estimate {
+            Some(kg) => self.say(
+                format!("{name} is in '{place}' with an estimated case mass of {:.0} g. Enter the measured mass under Motor > Case.", kg * 1e3),
+                true,
+            ),
+            None if measured => self.say(format!("{name} is in '{place}' and flies on its measured thrust."), false),
+            None => self.say(format!("{name} is in '{place}'. Motor edits now update this flight."), false),
+        }
     }
 
     // ---- rocket ----
@@ -514,7 +618,7 @@ impl App {
         let id = format!("config-{}", d.project.fresh());
         let Some(mut c) = d.project.rocket.configs.iter().find(|c| c.id == from).cloned() else { return };
         c.id = id.clone();
-        c.name += " copy";
+        c.name = format!("{} copy", c.name).trim_start().into();
         d.project.rocket.configs.push(c);
         // Motors, deployment and separation settings belong to the configuration.
         for s in &mut d.project.rocket.stages {

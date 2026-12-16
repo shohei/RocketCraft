@@ -30,6 +30,16 @@ The required tools are listed at the top of the script.
 Edit the airframe in **Rocket**, or open an OpenRocket `.ork` file. You can also open files by drag and drop.
 A `.ric` file does not contain the case dimensions or mass, so RocketCraft fills in estimates. **Replace them with the real values under Case.** They affect the flight results.
 
+### Static tests
+
+In **Motor > Static Test**, open a CSV file with a time and a thrust column. The measured curve is drawn over the simulated one, with total impulse, burn time, thrust and Isp side by side.
+**Fly Measured** uses the measured thrust in the flight, and **Save Measured .eng** exports it. Propellant mass, case and nozzle are taken from the design.
+Units are read from the headings (`s`, `ms`, `N`, `kN`, `kgf`, `lbf` and so on). Without headings, the first two columns are seconds and newtons.
+
+### OpenRocket
+
+**Rocket > Save .ork** exports the rocket, its motors and flights. OpenRocket 24.12 and earlier do not read thrust curves from `.ork` files, so add the motor's `.eng` file to OpenRocket as well.
+
 | Key | Action |
 |---|---|
 | `1` `2` `3` | Switch workspace |
@@ -49,10 +59,10 @@ rocketcraft-cli fly rocket.ork --motor motor.ric --csv flight.csv
 |---|---|---|
 | `.rcraft` (project) | Yes | Yes |
 | `.ric` (openMotor) | Yes | Yes |
-| `.ork` (OpenRocket) | Yes | No |
+| `.ork` (OpenRocket) | Yes | Yes |
 | `.eng` | Yes | Yes |
 | `.rse` | Yes | No |
-| CSV | No | Yes |
+| CSV | Static test thrust | Burn and flight results |
 
 ## Accuracy
 

@@ -30,6 +30,16 @@ cargo run --release -p rocketcraft-cli -- --help
 機体は **Rocket** で編集するか、OpenRocketの `.ork` を開きます。ファイルはドラッグ&ドロップでも開けます。
 `.ric` にはケースの寸法と質量が入っていないため、推定値が入ります。**Case で実物の値に直してください。** 飛行結果に影響します。
 
+### 静的燃焼試験
+
+**Motor > Static Test** で、時間と推力の列があるCSVを開きます。実測の推力曲線が理論曲線に重なり、トータルインパルス、燃焼時間、推力、比推力を並べて比較できます。
+**Fly Measured** で実測推力を使って飛行を計算し、**Save Measured .eng** で書き出します。推進薬質量、ケース、ノズルは設計の値を使います。
+単位は見出しから読み取ります(`s`、`ms`、`N`、`kN`、`kgf`、`lbf` など)。見出しがなければ、最初の2列を秒とニュートンとみなします。
+
+### OpenRocket
+
+**Rocket > Save .ork** で機体、モーター、フライトを書き出します。OpenRocket 24.12以前は `.ork` 内の推力曲線を読まないため、モーターの `.eng` もOpenRocketに追加してください。
+
 | キー | 動作 |
 |---|---|
 | `1` `2` `3` | ワークスペース切り替え |
@@ -49,10 +59,10 @@ rocketcraft-cli fly rocket.ork --motor motor.ric --csv flight.csv
 |---|---|---|
 | `.rcraft`(プロジェクト) | ○ | ○ |
 | `.ric`(openMotor) | ○ | ○ |
-| `.ork`(OpenRocket) | ○ | × |
+| `.ork`(OpenRocket) | ○ | ○ |
 | `.eng` | ○ | ○ |
 | `.rse` | ○ | × |
-| CSV | × | ○ |
+| CSV | 静的燃焼試験の推力 | 燃焼・飛行の結果 |
 
 ## 精度の確認
 

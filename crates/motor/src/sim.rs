@@ -52,6 +52,21 @@ fn peak(v: &[f64]) -> f64 {
     v.iter().copied().fold(0.0, f64::max)
 }
 
+/// Class letter for a total impulse, followed by the average thrust.
+pub fn designation(impulse: f64, average: f64) -> String {
+    if impulse < 1.25 {
+        return "N/A".into();
+    }
+    let mut order = (impulse / 1.25).log2().floor() as u32 + 1;
+    let mut letters = String::new();
+    while order > 0 {
+        order -= 1;
+        letters.insert(0, (b'A' + (order % 26) as u8) as char);
+        order /= 26;
+    }
+    format!("{letters}{average:.0}")
+}
+
 impl MotorResult {
     pub fn burn_time(&self) -> f64 {
         self.time.last().copied().unwrap_or(0.0)
@@ -101,18 +116,7 @@ impl MotorResult {
     }
     /// NAR/TRA style letter and average thrust, e.g. `K512`.
     pub fn designation(&self) -> String {
-        let i = self.impulse();
-        if i < 1.25 {
-            return "N/A".into();
-        }
-        let mut order = (i / 1.25).log2().floor() as u32 + 1;
-        let mut letters = String::new();
-        while order > 0 {
-            order -= 1;
-            letters.insert(0, (b'A' + (order % 26) as u8) as char);
-            order /= 26;
-        }
-        format!("{letters}{:.0}", self.average_thrust())
+        designation(self.impulse(), self.average_thrust())
     }
     /// How far the impulse lies between the bottom (0) and top (1) of its letter class.
     pub fn class_fraction(&self) -> f64 {

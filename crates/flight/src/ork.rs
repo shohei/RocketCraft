@@ -128,6 +128,11 @@ fn separation(n: Node, base: Separation) -> Separation {
     }
 }
 
+/// The arrangements [`cluster`] knows.
+pub const CLUSTERS: [&str; 14] = [
+    "single", "double", "3-row", "4-row", "3-ring", "4-ring", "5-ring", "6-ring", "3-star", "4-star", "5-star", "6-star", "9-star", "9-grid",
+];
+
 /// Tube centres for a named cluster, in tube diameters.
 pub fn cluster(name: &str) -> Vec<[f64; 2]> {
     let ring = |n: usize, r: f64, start: f64| {
@@ -495,25 +500,10 @@ fn parse(xml: &str, motors: BTreeMap<String, ThrustCurve>) -> Result<Import, Str
         perfect_finish: false,
         next_id: reader.next,
     };
-    // Name unnamed configurations after their motors.
-    let labels: Vec<String> = rocket
-        .configs
-        .iter()
-        .map(|c| {
-            let names: Vec<&str> = rocket
-                .mounts()
-                .iter()
-                .filter_map(|m| m.mount()?.motors.get(&c.id))
-                .map(|m| rocket.motors.get(&m.motor).map_or(m.motor.as_str(), |x| x.name.as_str()))
-                .collect();
-            if names.is_empty() { "No motors".into() } else { names.join(" + ") }
-        })
-        .collect();
-    for (c, label) in rocket.configs.iter_mut().zip(labels) {
-        if c.name.is_empty() || c.name.contains("{motors}") || c.name.starts_with('[') {
-            c.name = label;
-        }
+    for c in rocket.configs.iter_mut().filter(|c| c.name.contains("{motors}") || c.name.starts_with('[')) {
+        c.name.clear();
     }
+    rocket.unname_motor_configs();
 
     let sims = child(root, "simulations")
         .into_iter()

@@ -13,7 +13,7 @@ pub mod sim;
 pub use grain::{Grain, Inhibit, Shape};
 pub use nozzle::Nozzle;
 pub use propellant::{Propellant, Tab};
-pub use sim::{simulate, Alert, Level, MotorResult};
+pub use sim::{designation, simulate, Alert, Level, MotorResult};
 
 use serde::{Deserialize, Serialize};
 
@@ -55,6 +55,24 @@ impl Default for Config {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CaseMaterial {
+    #[default]
+    Aluminum,
+    StainlessSteel,
+}
+
+impl CaseMaterial {
+    pub const ALL: [CaseMaterial; 2] = [CaseMaterial::Aluminum, CaseMaterial::StainlessSteel];
+    /// kg/m³, for 6061 and 304.
+    pub fn density(self) -> f64 {
+        match self {
+            CaseMaterial::Aluminum => 2700.0,
+            CaseMaterial::StainlessSteel => 7930.0,
+        }
+    }
+}
+
 /// Inert hardware around the propellant. openMotor does not model this, but the
 /// flight simulation needs it, so RocketCraft stores it next to the motor.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -64,18 +82,36 @@ pub struct Hardware {
     pub mass: f64,
     /// Distance from the forward end of the case to the first grain.
     pub forward_offset: f64,
+    /// Used only to estimate the mass.
+    #[serde(default)]
+    pub material: CaseMaterial,
+    /// The mass is still the estimate, not a value someone entered.
+    #[serde(default)]
+    pub estimated: bool,
 }
 
 impl Hardware {
-    /// A reasonable starting point: a thin aluminium case around the grain stack.
-    pub fn estimate(grains: &[Grain]) -> Self {
+    /// A reasonable starting point: a thin case around the grain stack.
+    pub fn estimate(grains: &[Grain], material: CaseMaterial) -> Self {
         let d = grains.iter().map(|g| g.diameter).fold(0.0, f64::max);
         let l: f64 = grains.iter().map(|g| g.length).sum();
         let case_diameter = d * 1.12 + 0.002;
         let case_length = l + 1.2 * case_diameter;
-        let wall = (0.04 * case_diameter).max(0.001);
-        let mass = std::f64::consts::PI * case_diameter * wall * case_length * 2700.0 * 1.4;
-        Hardware { case_diameter, case_length, mass, forward_offset: 0.4 * case_diameter }
+        let mut h = Hardware { case_diameter, case_length, mass: 0.0, forward_offset: 0.4 * case_diameter, material, estimated: true };
+        h.mass = h.estimated_mass();
+        h
+    }
+
+    /// A wall of 4% of the diameter, plus 40% for the closures and nozzle. The wall does
+    /// not depend on the material: 304 and 6061-T6 yield at similar stresses.
+    pub fn estimated_mass(&self) -> f64 {
+        let wall = (0.04 * self.case_diameter).max(0.001);
+        std::f64::consts::PI * self.case_diameter * wall * self.case_length * self.material.density() * 1.4
+    }
+
+    /// Also recognises estimates in projects saved before `estimated` existed.
+    pub fn has_estimated_mass(&self) -> bool {
+        self.estimated || (self.mass / self.estimated_mass() - 1.0).abs() < 1e-9
     }
 }
 
@@ -101,7 +137,7 @@ impl Motor {
         let grains = vec![g.clone(), g.clone(), g];
         Motor {
             name: "Example 54 mm".into(),
-            hardware: Hardware::estimate(&grains),
+            hardware: Hardware::estimate(&grains, CaseMaterial::default()),
             grains,
             nozzle: Nozzle { throat: 0.0115, exit: 0.0265, ..Nozzle::default() },
             propellant: Some(Propellant::library().remove(0)),

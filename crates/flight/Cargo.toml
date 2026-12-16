@@ -9,3 +9,4 @@ rc-motor.workspace = true
 roxmltree = "0.20"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 flate2 = "1"
+md5 = "0.8"

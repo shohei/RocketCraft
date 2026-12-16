@@ -113,7 +113,7 @@ impl ThrustCurve {
     }
 
     /// Mass history from impulse fraction, for formats that only give totals.
-    fn masses_from_impulse(time: &[f64], thrust: &[f64], total: f64, prop: f64) -> Vec<f64> {
+    pub(crate) fn masses_from_impulse(time: &[f64], thrust: &[f64], total: f64, prop: f64) -> Vec<f64> {
         let mut acc = vec![0.0];
         for i in 1..time.len() {
             acc.push(acc[i - 1] + (time[i] - time[i - 1]) * (thrust[i] + thrust[i - 1]) / 2.0);
@@ -219,20 +219,62 @@ impl ThrustCurve {
         if out.is_empty() { Err("No motors found in the .rse file".into()) } else { Ok(out) }
     }
 
+    /// Designation and manufacturer as written to files, where neither may be empty.
+    pub fn labels(&self) -> (String, String) {
+        let or = |s: &str, fallback: &str| if s.trim().is_empty() { fallback.into() } else { s.trim().to_string() };
+        (or(&self.name, "Motor"), or(&self.manufacturer, "RocketCraft"))
+    }
+
+    /// RockSim `.rse` text with the full mass and centre-of-mass history.
+    pub fn to_rse(&self) -> String {
+        let (name, maker) = self.labels();
+        let mut s = format!(
+            "<engine-database>\n <engine-list>\n  <engine mfg=\"{}\" code=\"{}\" Type=\"reloadable\" dia=\"{}\" len=\"{}\" initWt=\"{}\" propWt=\"{}\" exitDia=\"{}\" delays=\"1000\" auto-calc-mass=\"0\" auto-calc-cg=\"0\">\n   <comments>Exported by RocketCraft</comments>\n   <data>\n",
+            crate::ork_save::escape(&maker),
+            crate::ork_save::escape(&name),
+            self.diameter * 1000.0,
+            self.length * 1000.0,
+            self.mass[0] * 1000.0,
+            self.propellant_mass() * 1000.0,
+            self.exit_diameter * 1000.0,
+        );
+        for i in 0..self.time.len() {
+            let (m, cg) = (self.mass[i] * 1000.0, self.cg[i] * 1000.0);
+            s += &format!("    <eng-data t=\"{}\" f=\"{}\" m=\"{m}\" cg=\"{cg}\"/>\n", self.time[i], self.thrust[i]);
+        }
+        s + "   </data>\n  </engine>\n </engine-list>\n</engine-database>\n"
+    }
+
+    /// OpenRocket's fingerprint of a motor. Curves that came from an `.ork` file keep
+    /// theirs as `key`; others get the one OpenRocket computes for their `.eng` file.
+    pub fn digest(&self, key: &str) -> String {
+        if key.len() == 32 && key.chars().all(|c| c.is_ascii_hexdigit()) {
+            return key.into();
+        }
+        let eng = if self.from_design { Self::parse_eng(&self.to_eng()).ok() } else { None };
+        let c = eng.as_ref().and_then(|v| v.first()).unwrap_or(self);
+        let ends = [c.mass[0], c.mass[c.mass.len() - 1]];
+        let mut data = Vec::new();
+        for (kind, scale, values) in [(0, 1e3, &c.time[..]), (1, 1e4, &ends[..]), (5, 1e3, &c.thrust[..])] {
+            let whole = |v: &f64| ((v + 1e-11) * scale + 1e-11).round() as i32;
+            let ints = [kind, values.len() as i32].into_iter().chain(values.iter().map(whole));
+            ints.for_each(|v| data.extend(v.to_be_bytes()));
+        }
+        format!("{:x}", md5::compute(data))
+    }
+
     /// RASP `.eng` text, resampled so readers with a point limit accept it.
     pub fn to_eng(&self) -> String {
-        let word = |s: &str, fallback: &str| {
-            let w = s.split_whitespace().collect::<Vec<_>>().join("_");
-            if w.is_empty() { fallback.to_string() } else { w }
-        };
+        let word = |s: String| s.split_whitespace().collect::<Vec<_>>().join("_");
+        let (name, maker) = self.labels();
         let mut s = format!(
             "; Exported by RocketCraft\n{} {:.3} {:.3} P {:.6} {:.6} {}\n",
-            word(&self.name, "Motor"),
+            word(name),
             self.diameter * 1000.0,
             self.length * 1000.0,
             self.propellant_mass(),
             self.mass[0],
-            word(&self.manufacturer, "RocketCraft"),
+            word(maker),
         );
         const POINTS: usize = 120;
         let end = self.burn_time();

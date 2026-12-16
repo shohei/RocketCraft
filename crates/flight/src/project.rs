@@ -7,6 +7,7 @@ use crate::atmosphere::Atmosphere;
 use crate::layout::Layout;
 use crate::model::*;
 use crate::ork::{Import, StoredSim};
+use crate::static_test::StaticTest;
 use crate::sim::{simulate, Conditions, FlightResult};
 use crate::{mass, ThrustCurve};
 use rc_motor::{Motor, MotorResult};
@@ -20,6 +21,9 @@ pub const FORMAT: u32 = 1;
 pub struct Design {
     pub id: u32,
     pub motor: Motor,
+    /// Thrust measured on a test stand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test: Option<StaticTest>,
 }
 
 impl Design {
@@ -74,8 +78,29 @@ pub struct Statics {
 /// A burned design. Shared, because unchanged motors are carried between computations.
 pub struct Burn {
     pub motor: Motor,
+    pub test: Option<StaticTest>,
     pub result: MotorResult,
-    pub curve: Result<ThrustCurve, String>,
+    /// The simulated thrust curve.
+    pub theory: Result<ThrustCurve, String>,
+    /// The measured one, if there is a static test.
+    pub measured: Option<Result<ThrustCurve, String>>,
+}
+
+impl Burn {
+    /// The curve that flies.
+    pub fn curve(&self) -> &Result<ThrustCurve, String> {
+        match (&self.test, &self.measured) {
+            (Some(t), Some(m)) if t.fly => m,
+            _ => &self.theory,
+        }
+    }
+    /// Designation of the curve that flies.
+    pub fn designation(&self) -> String {
+        match (&self.test, &self.measured) {
+            (Some(t), Some(m)) if t.fly => m.as_ref().map_or("no measured burn".into(), |c| format!("{} measured", c.name)),
+            _ => self.result.designation(),
+        }
+    }
 }
 
 #[derive(Clone, Default)]
@@ -119,7 +144,7 @@ impl Project {
 
     pub fn add_design(&mut self, motor: Motor) -> String {
         let id = self.fresh();
-        self.designs.push(Design { id, motor });
+        self.designs.push(Design { id, motor, test: None });
         self.designs.last().unwrap().key()
     }
 
@@ -176,12 +201,14 @@ impl Project {
         let mut rocket = self.rocket.clone();
         for d in &self.designs {
             let key = d.key();
-            let burn = before.burns.get(&key).filter(|b| b.motor == d.motor).cloned().unwrap_or_else(|| {
-                let result = rc_motor::simulate(&d.motor);
-                let curve = ThrustCurve::from_design(&d.motor, &result);
-                Arc::new(Burn { motor: d.motor.clone(), result, curve })
+            let old = before.burns.get(&key).filter(|b| b.motor == d.motor);
+            let burn = old.filter(|b| b.test == d.test).cloned().unwrap_or_else(|| {
+                let result = old.map_or_else(|| rc_motor::simulate(&d.motor), |b| b.result.clone());
+                let theory = ThrustCurve::from_design(&d.motor, &result);
+                let measured = d.test.as_ref().map(|t| t.curve(&d.motor, &result));
+                Arc::new(Burn { motor: d.motor.clone(), test: d.test.clone(), result, theory, measured })
             });
-            if let Ok(c) = &burn.curve {
+            if let Ok(c) = burn.curve() {
                 rocket.motors.insert(key.clone(), c.clone());
             }
             out.burns.insert(key, burn);
@@ -194,7 +221,7 @@ impl Project {
                 .mounts()
                 .iter()
                 .filter_map(|m| m.mount()?.motors.get(&s.config))
-                .find_map(|m| Some((out.burns.get(&m.motor)?, out.burns.get(&m.motor)?.curve.as_ref().err()?)))
+                .find_map(|m| Some((out.burns.get(&m.motor)?, out.burns.get(&m.motor)?.curve().as_ref().err()?)))
                 .map(|(b, e)| format!("Motor '{}' cannot fly: {e}", b.motor.name));
             let flight = match broken {
                 Some(e) => Err(e),

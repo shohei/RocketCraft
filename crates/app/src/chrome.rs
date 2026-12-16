@@ -341,8 +341,11 @@ fn search(app: &mut App, ctx: &egui::Context) {
     let all = spaces.flat_map(|s| ribbon(s).iter().flat_map(move |t| t.1.iter().flat_map(move |g| g.1.iter().map(move |c| (Some(s), g.0, c)))));
     let files = FILE.iter().map(|c| (None, "File", c));
     let q = query.to_lowercase();
+    let mut seen = std::collections::HashSet::new();
     let hits: Vec<(Option<Space>, &str, &Cmd)> = all
         .chain(files)
+        // Some commands sit on two tabs.
+        .filter(|(_, _, c)| seen.insert(c.id))
         .filter(|(_, g, c)| q.split_whitespace().all(|w| format!("{} {g} {}", c.label, c.tip).to_lowercase().contains(w)))
         .take(10)
         .collect();

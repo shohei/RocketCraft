@@ -41,6 +41,8 @@ pub enum MotorPart {
     Propellant,
     Case,
     Limits,
+    /// Thrust measured on a test stand.
+    Test,
 }
 
 pub struct Step {
@@ -80,6 +82,8 @@ pub struct Doc {
     pub path3d: bool,
     /// Seconds into the burn or flight; `None` shows the state before ignition.
     pub time: Option<f64>,
+    /// Workspace `time` belongs to: a moment of the flight means nothing in the burn.
+    time_of: Option<Space>,
     pub playing: bool,
     pub motor_plot: usize,
     pub flight_plot: usize,
@@ -116,6 +120,7 @@ impl Doc {
             cut: true,
             path3d: false,
             time: None,
+            time_of: None,
             playing: false,
             motor_plot: 0,
             flight_plot: 0,
@@ -181,6 +186,10 @@ impl Doc {
 
     /// Keep results up to date: one background job at a time, always on the newest state.
     pub fn update(&mut self, ctx: &egui::Context) {
+        if self.time_of.replace(self.space).is_some_and(|s| s != self.space) {
+            self.time = None;
+            self.playing = false;
+        }
         if let Some(rx) = &self.job {
             match rx.try_recv() {
                 Ok((of, out)) => {
@@ -225,12 +234,12 @@ impl Doc {
     }
     /// Curves of the designed motors, as last computed.
     pub fn curves(&self) -> BTreeMap<String, ThrustCurve> {
-        self.out.burns.iter().filter_map(|(k, b)| Some((k.clone(), b.curve.as_ref().ok()?.clone()))).collect()
+        self.out.burns.iter().filter_map(|(k, b)| Some((k.clone(), b.curve().as_ref().ok()?.clone()))).collect()
     }
     /// Every motor a mount can take, designs first.
     pub fn motor_choices(&self) -> Vec<(String, String)> {
         let designs = self.project.designs.iter().map(|d| {
-            let label = self.out.burns.get(&d.key()).map_or(String::new(), |b| format!("  {}", b.result.designation()));
+            let label = self.out.burns.get(&d.key()).map_or(String::new(), |b| format!("  {}", b.designation()));
             (d.key(), format!("{}{label}", d.motor.name))
         });
         let curves = self.project.rocket.motors.iter().map(|(k, c)| (k.clone(), format!("{} {}", c.manufacturer, c.name)));
@@ -238,6 +247,21 @@ impl Doc {
     }
     pub fn motor_label(&self, key: &str) -> String {
         self.motor_choices().into_iter().find(|c| c.0 == key).map_or(key.into(), |c| c.1)
+    }
+
+    /// The motors a configuration flies, as last computed.
+    pub fn config_motors(&self, config: &str) -> String {
+        let mounts = self.project.rocket.mounts();
+        let motors: Vec<String> = mounts.iter().filter_map(|m| m.mount()?.motors.get(config)).map(|m| self.motor_label(&m.motor)).collect();
+        if motors.is_empty() { "No motor".into() } else { motors.join(" + ") }
+    }
+    /// Every flight configuration with its own name, if any, and its motors.
+    pub fn config_choices(&self) -> Vec<(String, String)> {
+        let label = |c: &rc_flight::model::FlightConfig| {
+            let motors = self.config_motors(&c.id);
+            if c.name.trim().is_empty() { motors } else { format!("{} · {motors}", c.name) }
+        };
+        self.project.rocket.configs.iter().map(|c| (c.id.clone(), label(c))).collect()
     }
 
     /// Length of the timeline in the current workspace.
@@ -262,8 +286,9 @@ impl Doc {
 
     pub fn load(path: &Path) -> Result<Doc, String> {
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-        let project: Project = serde_json::from_slice(&bytes).map_err(|e| format!("Not a RocketCraft project: {e}"))?;
+        let mut project: Project = serde_json::from_slice(&bytes).map_err(|e| format!("Not a RocketCraft project: {e}"))?;
         project.check()?;
+        project.rocket.unname_motor_configs();
         let name = path.file_stem().map_or("Untitled".into(), |s| s.to_string_lossy());
         let mut d = Doc::new(&name, project);
         d.path = Some(path.into());

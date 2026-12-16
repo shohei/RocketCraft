@@ -4,8 +4,9 @@ use crate::chrome::{panel_title, tree_row, Row};
 use crate::doc::{Doc, MotorPart};
 use crate::{scene, theme, view};
 use eframe::egui::{self, pos2, vec2, Color32, ColorImage, Rect, RichText, Stroke, Ui};
-use egui_plot::{Legend, Line, Plot, PlotPoints, VLine};
-use rc_motor::{Grain, Inhibit, Level, MotorResult, Propellant, Shape, Tab};
+use egui_plot::{AxisHints, GridMark, Legend, Line, Plot, PlotPoints, VLine};
+use rc_flight::static_test::Figures;
+use rc_motor::{CaseMaterial, Grain, Inhibit, Level, MotorResult, Propellant, Shape, Tab};
 
 const PLOTS: [&str; 6] = ["Thrust", "Pressure", "Kn", "Mass flux", "Regression", "Propellant"];
 
@@ -40,11 +41,17 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
                 }
             }
             let prop = d.project.designs[i].motor.propellant.as_ref().map_or("None".into(), |p| p.name.clone());
+            let test = match &d.project.designs[i].test {
+                None => "None",
+                Some(t) if t.fly => "Flies",
+                Some(_) => "Loaded",
+            };
             for (part, icon, text, note) in [
                 (MotorPart::Nozzle, "nozzle", "Nozzle", ""),
                 (MotorPart::Propellant, "propellant", "Propellant", prop.as_str()),
                 (MotorPart::Case, "case", "Case", ""),
                 (MotorPart::Limits, "limits", "Limits", ""),
+                (MotorPart::Test, "flight", "Static test", test),
             ] {
                 if tree_row(ui, Row { depth: 1, icon, text, note, selected: on(d, part), ..Row::default() }).clicked {
                     select(d, i, part);
@@ -75,9 +82,12 @@ pub fn inspector(app: &mut App, ui: &mut Ui) {
         MotorPart::Propellant => "Propellant".into(),
         MotorPart::Case => "Case".into(),
         MotorPart::Limits => "Limits".into(),
+        MotorPart::Test => "Static test".into(),
     };
     panel_title(ui, &title, "");
-    let before = d.project.designs[i].motor.clone();
+    let design = d.project.designs[i].clone();
+    let before = &design.motor;
+    let mut load = false;
     egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
         match d.part {
             MotorPart::Grain(g) if g < before.grains.len() => grain(d, ui, i, g),
@@ -88,19 +98,91 @@ pub fn inspector(app: &mut App, ui: &mut Ui) {
             MotorPart::Propellant => propellant(d, ui, i),
             MotorPart::Case => case(d, ui, i),
             MotorPart::Limits => limits(d, ui, i),
+            MotorPart::Test => load = static_test(d, ui, i),
         }
         alerts(d, ui);
     });
-    if d.project.designs[i].motor != before && d.pending.is_none() {
+    if d.project.designs[i] != design && d.pending.is_none() {
         let icon = match d.part {
             MotorPart::Grain(_) => "grain",
             MotorPart::Nozzle => "nozzle",
             MotorPart::Propellant => "propellant",
             MotorPart::Case => "case",
             MotorPart::Limits => "limits",
+            MotorPart::Test => "flight",
         };
         d.mark(format!("Edit {}", title.to_lowercase()), icon);
     }
+    if load {
+        app.pick("Static test", &["csv", "txt"]);
+    }
+}
+
+/// Measured against simulated numbers, and how the recording is read. True to open a file.
+fn static_test(d: &mut Doc, ui: &mut Ui, i: usize) -> bool {
+    let burn = d.burn().cloned();
+    let Some(t) = &mut d.project.designs[i].test else {
+        ui.label(theme::dim("Open the thrust recorded on a test stand to compare it with this motor. The file needs a time and a thrust column."));
+        return ui.button("Open CSV file").clicked();
+    };
+    let measured = burn.as_ref().and_then(|b| b.measured.as_ref());
+    match measured {
+        Some(Err(e)) => theme::notice(ui, theme::BAD, e),
+        Some(Ok(m)) => {
+            let b = burn.as_ref().unwrap();
+            let theory = b.theory.as_ref().ok();
+            let loaded = b.result.propellant_mass();
+            let (x, y) = (theory.map(|t| Figures::of(t, loaded)), Figures::of(m, loaded));
+            ui.columns(4, |c| {
+                for (c, head) in c.iter_mut().zip(["", "Theory", "Measured", "Diff."]) {
+                    c.label(theme::dim(head).size(11.5));
+                }
+            });
+            let mut line = |name: &str, tip: &str, a: String, b: String, diff: String| {
+                let r = ui.columns(4, |c| {
+                    let r = c[0].label(theme::dim(name).size(11.5));
+                    for (c, v) in c[1..].iter_mut().zip([a, b, diff]) {
+                        c.label(RichText::new(v).size(12.0));
+                    }
+                    r
+                });
+                theme::tip(r, name, tip);
+            };
+            line("Class", "Class letter and average thrust.", b.result.designation(), m.name.clone(), String::new());
+            let rows: [(&str, &str, &str, usize, fn(&Figures) -> f64); 6] = [
+                ("Impulse", "Total impulse.", "N·s", 0, |f| f.impulse),
+                ("Burn", "Time above 5% of the peak thrust, for both curves.", "s", 2, |f| f.burn_time),
+                ("Average", "Mean thrust over that burn time.", "N", 0, |f| f.average),
+                ("Peak", "Highest thrust.", "N", 0, |f| f.peak),
+                ("Peak at", "Time of the highest thrust.", "s", 2, |f| f.peak_time),
+                ("Isp", "Specific impulse with the propellant mass of this design.", "s", 0, |f| f.isp),
+            ];
+            for (name, tip, unit, digits, f) in rows {
+                let text = |f: f64| format!("{f:.digits$} {unit}");
+                // A share of a time near zero would mean nothing.
+                let diff = x.as_ref().map(|x| if name == "Peak at" { format!("{:+.2} s", f(&y) - f(x)) } else { format!("{:+.1}%", (f(&y) / f(x) - 1.0) * 100.0) });
+                line(name, tip, x.as_ref().map_or("–".into(), |x| text(f(x))), text(f(&y)), diff.unwrap_or_default());
+            }
+        }
+        None => {}
+    }
+    theme::heading(ui, "Flight");
+    theme::choice(ui, "Fly on", &mut t.fly, &[(false, "Simulated thrust".into()), (true, "Measured thrust".into())]);
+    theme::heading(ui, "Recording");
+    theme::value(ui, "File", t.source.clone());
+    let (first, last) = (t.time[0], t.time[t.time.len() - 1]);
+    theme::num(ui, "Burn starts at", &mut t.start, 1.0, "s", first, last);
+    theme::num(ui, "Burn ends at", &mut t.end, 1.0, "s", first, last);
+    theme::num(ui, "Unloaded reading", &mut t.zero, 1.0, "N", -1e7, 1e7);
+    let mut load = false;
+    ui.horizontal(|ui| {
+        if ui.button("Find burn").clicked() {
+            let _ = t.find_burn();
+        }
+        load = ui.button("Open another file").clicked();
+    });
+    ui.label(theme::dim("Propellant mass, case and nozzle come from this design.").size(11.5));
+    load
 }
 
 fn grain(d: &mut Doc, ui: &mut Ui, design: usize, index: usize) {
@@ -281,10 +363,22 @@ fn case(d: &mut Doc, ui: &mut Ui, i: usize) {
     let h = &mut m.hardware;
     theme::num(ui, "Case diameter", &mut h.case_diameter, 1e3, "mm", 0.1, 1e5);
     theme::num(ui, "Case length", &mut h.case_length, 1e3, "mm", 0.1, 1e6);
-    theme::num(ui, "Hardware mass", &mut h.mass, 1e3, "g", 0.0, 1e8);
+    if theme::num(ui, "Hardware mass", &mut h.mass, 1e3, "g", 0.0, 1e8) {
+        h.estimated = false;
+    }
     theme::num(ui, "First grain offset", &mut h.forward_offset, 1e3, "mm", 0.0, 1e6);
+    theme::heading(ui, "Estimate");
+    let guess = h.has_estimated_mass();
+    if theme::choice(ui, "Case material", &mut h.material, &theme::options(&CaseMaterial::ALL)) && guess {
+        // A measured mass stays until the button is pressed.
+        h.mass = h.estimated_mass();
+        h.estimated = true;
+    }
     if ui.button("Estimate from grains").clicked() {
-        *h = rc_motor::Hardware::estimate(&m.grains);
+        *h = rc_motor::Hardware::estimate(&m.grains, h.material);
+    }
+    if h.has_estimated_mass() {
+        theme::notice(ui, theme::WARN, "The hardware mass is an estimate.");
     }
     ui.label(theme::dim("openMotor files do not contain the case. Enter the real size and mass: the flight uses them.").size(11.5));
 }
@@ -361,10 +455,16 @@ fn plots(d: &mut Doc, ui: &mut Ui) {
             }
         }
     });
-    let lines = series(r, d.motor_plot);
+    let mut lines = series(r, d.motor_plot);
+    let mut marks = vec![];
+    if let (0, Some(t)) = (d.motor_plot, &b.test) {
+        lines[0].0 = "Theory".into();
+        lines.push(("Measured".into(), t.trace()));
+        marks = vec![(0.0, String::new()), (t.end - t.start, String::new())];
+    }
     let unit = ["N", "MPa", "", "kg/(m²·s)", "mm", "g"][d.motor_plot];
     let label = if unit.is_empty() { PLOTS[d.motor_plot].to_string() } else { format!("{} ({unit})", PLOTS[d.motor_plot]) };
-    chart(ui, ("motor", d.motor_plot, d.design), &label, lines, d.time, &[]);
+    chart(ui, ("motor", d.motor_plot, d.design), &label, lines, d.time, &marks);
 }
 
 /// Every headline number of the burn, in as many aligned columns as fit.
@@ -424,14 +524,36 @@ fn summary(ui: &mut Ui, r: &MotorResult) {
 
 /// Shared chart style: one y axis, a legend only when there is something to tell apart.
 pub fn chart(ui: &mut Ui, id: impl std::hash::Hash, y: &str, lines: Vec<(String, Vec<[f64; 2]>)>, cursor: Option<f64>, marks: &[(f64, String)]) {
-    ui.label(theme::dim(y).size(11.5));
+    let fit = ui
+        .horizontal(|ui| {
+            ui.label(theme::dim(y).size(11.5));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let r = ui.small_button("Fit chart");
+                theme::tip(r, "Fit chart", "Show the whole curve. Drag with the right button to zoom into a part of it.").clicked()
+            })
+            .inner
+        })
+        .inner;
     let many = lines.len() > 1;
+    // A cursor outside the data would stretch the axis.
+    let xs = || lines.iter().flat_map(|l| &l.1).map(|q| q[0]);
+    let (first, last) = (xs().fold(f64::INFINITY, f64::min), xs().fold(f64::NEG_INFINITY, f64::max));
+    let cursor = cursor.filter(|t| (first..=last).contains(t));
     let mut plot = Plot::new(egui::Id::new(id))
         .allow_scroll(false)
         .allow_drag(false)
         .allow_boxed_zoom(true)
         .show_background(false)
         .set_margin_fraction(vec2(0.01, 0.08))
+        // Few enough lines that each keeps its number, even in a small window.
+        .y_grid_spacer(|g| {
+            let rough = (g.bounds.1 - g.bounds.0).max(1e-12) / 5.0;
+            let ten = 10f64.powf(rough.log10().floor());
+            let step = ten * [1.0, 2.0, 5.0].into_iter().find(|k| k * ten >= rough).unwrap_or(10.0);
+            let (from, to) = ((g.bounds.0 / step).ceil() as i64, (g.bounds.1 / step).floor() as i64);
+            (from..=to).map(|i| GridMark { value: i as f64 * step, step_size: step }).collect()
+        })
+        .custom_y_axes(vec![AxisHints::new_y().label_spacing(egui::Rangef::new(11.0, 18.0))])
         .x_axis_label("Time (s)")
         .label_formatter(move |name, p| {
             let v = format!("{:.2} s\n{}", p.x, theme::significant(p.y));
@@ -444,6 +566,9 @@ pub fn chart(ui: &mut Ui, id: impl std::hash::Hash, y: &str, lines: Vec<(String,
     let text = ui.visuals().text_color();
     ui.visuals_mut().override_text_color = Some(text.gamma_multiply(0.62));
     plot.show(ui, |p| {
+        if fit {
+            p.set_auto_bounds(true);
+        }
         for (t, name) in marks {
             p.vline(VLine::new(name.clone(), *t).color(theme::LINE).width(1.0_f32).allow_hover(false));
         }

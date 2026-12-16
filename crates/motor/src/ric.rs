@@ -94,7 +94,7 @@ pub fn parse(text: &str, name: &str) -> Result<Motor, String> {
         map_dim: or("mapDim", d.map_dim as f64) as usize,
         sep_pressure_ratio: or("sepPressureRatio", d.sep_pressure_ratio),
     };
-    Ok(Motor { name: name.into(), hardware: Hardware::estimate(&grains), grains, nozzle, propellant, config })
+    Ok(Motor { name: name.into(), hardware: Hardware::estimate(&grains, Default::default()), grains, nozzle, propellant, config })
 }
 
 fn grain(v: &Value) -> Result<Grain, String> {

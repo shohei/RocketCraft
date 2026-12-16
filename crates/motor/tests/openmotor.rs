@@ -153,3 +153,14 @@ fn warnings_show_the_value_and_the_limit() {
         assert!(r.alerts.iter().any(|a| a.text.contains(want)), "{want}: {:?}", r.alerts);
     }
 }
+
+#[test]
+fn case_estimate_follows_the_material() {
+    use rc_motor::{CaseMaterial, Hardware};
+    let grains = Motor::example().grains;
+    let [al, steel] = CaseMaterial::ALL.map(|m| Hardware::estimate(&grains, m));
+    assert!((steel.mass / al.mass - 7930.0 / 2700.0).abs() < 1e-9);
+    assert_eq!(steel.case_diameter, al.case_diameter);
+    assert!(al.has_estimated_mass());
+    assert!(!Hardware { mass: al.mass * 1.1, estimated: false, ..al }.has_estimated_mass());
+}

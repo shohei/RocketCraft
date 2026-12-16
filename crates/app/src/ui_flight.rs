@@ -85,13 +85,15 @@ pub fn inspector(app: &mut App, ui: &mut Ui) {
     let before = d.project.sims[i].clone();
     egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
         results(d, ui);
-        let all: Vec<_> = d.project.rocket.configs.iter().map(|c| (c.id.clone(), c.name.clone())).collect();
+        let all = d.config_choices();
+        let motors = d.config_motors(&before.config);
         let s = &mut d.project.sims[i];
         theme::heading(ui, "Set-up");
         theme::name(ui, "Name", &mut s.name);
         if theme::choice(ui, "Configuration", &mut s.config, &all) {
             d.config = s.config.clone();
         }
+        theme::value(ui, "Motor", motors);
         let c = &mut s.conditions;
         theme::heading(ui, "Launch rod");
         theme::num(ui, "Rod length", &mut c.rod_length, 1.0, "m", 0.01, 1e3);

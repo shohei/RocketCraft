@@ -464,6 +464,7 @@ impl Component {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FlightConfig {
     pub id: ConfigId,
+    /// Empty to go by the motors it flies.
     pub name: String,
     /// Active flag per stage; stages beyond the list are active.
     pub stages: Vec<bool>,
@@ -525,6 +526,18 @@ impl Rocket {
         self.stages.iter().for_each(|s| s.walk(&mut |c| if c.mount().is_some() { v.push(c) }));
         v
     }
+    /// Clear configuration names that only repeat a motor: they would go stale when
+    /// the motor changes, while an unnamed configuration always shows the current one.
+    pub fn unname_motor_configs(&mut self) {
+        let motors = &self.motors;
+        for c in &mut self.configs {
+            let motor = |n: &str| motors.values().any(|m| m.name == n) || motors.contains_key(n);
+            if c.name == "No motors" || c.name.split(" + ").all(motor) {
+                c.name.clear();
+            }
+        }
+    }
+
     pub fn active_stages(&self, config: &str) -> Vec<bool> {
         let c = self.configs.iter().find(|c| c.id == config);
         (0..self.stages.len()).map(|i| c.and_then(|c| c.stages.get(i).copied()).unwrap_or(true)).collect()

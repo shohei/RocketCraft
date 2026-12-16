@@ -125,6 +125,81 @@ fn command_search_switches_workspace() {
 }
 
 #[test]
+fn configurations_show_the_motor_they_fly() {
+    let mut h = start(&[]);
+    let curve = doc(&h).curves().into_values().next().unwrap();
+    let d = &mut h.state_mut().docs[0];
+    // As imported: the configuration is named after a motor that is then replaced.
+    d.project.rocket.motors.insert("old".into(), rc_flight::ThrustCurve { name: "M2410".into(), ..curve });
+    d.project.rocket.configs[0].name = "M2410".into();
+    d.project.rocket.unname_motor_configs();
+    settle(&mut h);
+    let label = |h: &Harness<'static, App>| doc(h).config_choices()[0].1.clone();
+    let motor = doc(&h).burn().unwrap().result.designation();
+    assert_eq!(label(&h), format!("Example 54 mm  {motor}"));
+    let d = &mut h.state_mut().docs[0];
+    d.project.rocket.configs[0].name = "Windy day".into();
+    d.project.rocket.unname_motor_configs();
+    assert_eq!(label(&h), format!("Windy day · Example 54 mm  {motor}"));
+}
+
+#[test]
+fn an_estimated_case_mass_is_reported_until_it_is_entered() {
+    let mut h = start(&[]);
+    click(&mut h, "Use in Rocket");
+    assert!(h.state().toast.as_ref().unwrap().0.contains("estimated case mass"));
+    let hw = &mut h.state_mut().docs[0].project.designs[0].motor.hardware;
+    hw.mass = 0.5;
+    hw.estimated = false;
+    h.key_press(Key::Num1);
+    settle(&mut h);
+    click(&mut h, "Use in Rocket");
+    assert!(!h.state().toast.as_ref().unwrap().0.contains("estimated"));
+}
+
+#[test]
+fn a_static_test_is_compared_and_flown() {
+    let path = std::env::temp_dir().join(format!("rocketcraft-static-{}.csv", std::process::id()));
+    let mut text = String::from("Time(s),Thrust(N)\n");
+    let curve = doc(&start(&[])).curves().into_values().next().unwrap();
+    // Ten percent less thrust than simulated, after half a second of silence.
+    (0..2500).for_each(|i| text += &format!("{},{}\n", i as f64 * 0.002, 0.9 * curve.thrust_at(i as f64 * 0.002 - 0.5)));
+    std::fs::write(&path, text).unwrap();
+    let mut h = start(&[path.to_string_lossy().into_owned()]);
+    std::fs::remove_file(&path).unwrap();
+    let before = apogee(&h);
+    h.get_by_label("Find burn");
+    let b = doc(&h).burn().unwrap().clone();
+    let measured = b.measured.as_ref().unwrap().as_ref().unwrap();
+    assert!((measured.impulse() / (0.9 * curve.impulse()) - 1.0).abs() < 0.01);
+    (crate::app::ribbon(Space::Motor)[2].1[1].1[0].run)(h.state_mut());
+    settle(&mut h);
+    assert_eq!(doc(&h).space, Space::Flight);
+    assert!(apogee(&h) < before, "{} {before}", apogee(&h));
+    assert!(doc(&h).config_choices()[0].1.contains("measured"));
+    let i = h.state().current;
+    let saved = serde_json::to_string(&h.state().docs[i].project).unwrap();
+    assert!(serde_json::from_str::<rc_flight::project::Project>(&saved).unwrap() == doc(&h).project);
+    click(&mut h, "Undo");
+    assert_eq!(apogee(&h), before);
+}
+
+#[test]
+fn the_flight_time_does_not_reach_the_motor_chart() {
+    let mut h = start(&[]);
+    h.key_press(Key::Num3);
+    settle(&mut h);
+    h.state_mut().docs[0].time = Some(50.0);
+    settle(&mut h);
+    assert_eq!(doc(&h).time, Some(50.0));
+    click(&mut h, "Fit chart");
+    h.key_press(Key::Num1);
+    settle(&mut h);
+    assert_eq!(doc(&h).time, None);
+    click(&mut h, "Fit chart");
+}
+
+#[test]
 fn about_shows_the_copyright_and_closes() {
     let mut h = start(&[]);
     if cfg!(target_os = "macos") {

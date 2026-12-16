@@ -110,14 +110,16 @@ pub fn inspector(app: &mut App, ui: &mut Ui) {
 
 fn overview(d: &mut Doc, ui: &mut Ui) {
     let s = d.statics().copied().unwrap_or_default();
+    let all = d.config_choices();
+    let motors = d.config_motors(&d.config);
     let r = &mut d.project.rocket;
     theme::name(ui, "Name", &mut r.name);
     theme::heading(ui, "Flight configuration");
-    let all: Vec<_> = r.configs.iter().map(|c| (c.id.clone(), c.name.clone())).collect();
     theme::choice(ui, "Configuration", &mut d.config, &all);
+    theme::value(ui, "Motor", motors);
     let stages: Vec<String> = r.stages.iter().map(|s| s.name.clone()).collect();
     if let Some(c) = r.configs.iter_mut().find(|c| c.id == d.config) {
-        theme::name(ui, "Name ", &mut c.name);
+        theme::name_or(ui, "Name ", &mut c.name, "Follows the motor");
         if stages.len() > 1 {
             c.stages.resize(stages.len(), true);
             for (on, name) in c.stages.iter_mut().zip(&stages) {
@@ -233,10 +235,7 @@ fn component(ui: &mut Ui, c: &mut Component, size: Option<(f64, f64, bool, f64)>
             diameter(ui, "Outer diameter", radius);
             mm(ui, "Wall thickness", thickness);
             theme::heading(ui, "Cluster");
-            const NAMES: [&str; 14] = [
-                "single", "double", "3-row", "4-row", "3-ring", "4-ring", "5-ring", "6-ring", "3-star", "4-star", "5-star", "6-star", "9-star", "9-grid",
-            ];
-            let all: Vec<_> = NAMES.iter().map(|n| (ork::cluster(n), n.to_string())).collect();
+            let all: Vec<_> = ork::CLUSTERS.iter().map(|n| (ork::cluster(n), n.to_string())).collect();
             theme::choice(ui, "Arrangement", cluster, &all);
             if cluster.len() > 1 {
                 theme::num(ui, "Spacing", scale, 100.0, "%", 1.0, 1e3);
@@ -581,8 +580,6 @@ fn stability(d: &Doc, ui: &mut Ui, rect: Rect) {
         item(ui, "Mass", format!("{:.0} g", s.mass * 1e3), theme::TEXT, 15.0);
         item(ui, "Length", format!("{:.0} mm", s.length * 1e3), theme::TEXT, 15.0);
         item(ui, "Diameter", format!("{:.1} mm", s.diameter * 1e3), theme::TEXT, 15.0);
-        let motors: Vec<String> =
-            d.project.rocket.mounts().iter().filter_map(|m| m.mount()?.motors.get(&d.config)).map(|m| d.motor_label(&m.motor)).collect();
-        item(ui, "Motor", if motors.is_empty() { "None".into() } else { motors.join(", ") }, theme::TEXT, 13.0);
+        item(ui, "Motor", d.config_motors(&d.config), theme::TEXT, 13.0);
     });
 }

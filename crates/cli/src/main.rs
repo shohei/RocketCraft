@@ -1,5 +1,6 @@
 //! `rocketcraft-cli`: burn motors and fly rockets without the GUI.
-use rc_flight::ork;
+use rc_flight::static_test::{Figures, StaticTest};
+use rc_flight::{ork, ork_save};
 use rc_flight::project::{Computed, Project};
 use rc_flight::{FlightResult, ThrustCurve};
 use rc_motor::{ric, Level, Motor, MotorResult};
@@ -10,8 +11,9 @@ use std::process::ExitCode;
 const HELP: &str = "\
 rocketcraft-cli - solid motor and flight simulation
 
-  rocketcraft-cli burn MOTOR.ric [--csv FILE] [--eng FILE]
-      Simulate an openMotor design.
+  rocketcraft-cli burn MOTOR.ric [--csv FILE] [--eng FILE] [--test FILE.csv]
+      Simulate an openMotor design. --test compares it with the thrust measured
+      on a test stand, and makes --eng write the measured curve.
 
   rocketcraft-cli fly ROCKET.ork|PROJECT.rcraft [options]
       Fly every stored simulation, or the ones chosen below.
@@ -22,6 +24,7 @@ rocketcraft-cli - solid motor and flight simulation
       --rod M  --angle DEG  --wind M/S  --altitude M   override launch conditions
       --csv FILE          write the flight data (first simulation)
       --save FILE.rcraft  save as a RocketCraft project
+      --ork FILE.ork      export as an OpenRocket design
 ";
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
@@ -89,7 +92,7 @@ fn run() -> Result<(), String> {
                 return Ok(());
             }
             Some(k) => {
-                const KNOWN: &str = " csv eng motor mount delay sim rod angle wind altitude save ";
+                const KNOWN: &str = " csv eng motor mount delay sim rod angle wind altitude save ork test ";
                 if !KNOWN.contains(&format!(" {k} ")) {
                     return Err(format!("unknown option --{k}\n\n{HELP}"));
                 }
@@ -110,8 +113,28 @@ fn run() -> Result<(), String> {
             if let Some(f) = opts.get("csv") {
                 write(f, &r.csv())?;
             }
+            let theory = ThrustCurve::from_design(&m, &r);
+            let measured = match opts.get("test") {
+                None => None,
+                Some(f) => {
+                    let test = StaticTest::parse(&String::from_utf8_lossy(&read(f)?), f).map_err(|e| format!("{f}: {e}"))?;
+                    let c = test.curve(&m, &r)?;
+                    println!("Static test  {}  (from {:.3} s to {:.3} s of the recording)", c.name, test.start, test.end);
+                    let (t, x) = (theory.as_ref().ok().map(|t| Figures::of(t, r.propellant_mass())), Figures::of(&c, r.propellant_mass()));
+                    let row = |name: &str, unit: &str, f: fn(&Figures) -> f64| match &t {
+                        Some(t) => println!("  {name:17} {:10.2} measured {:10.2} {unit}  {:+.1} %", f(t), f(&x), (f(&x) / f(t) - 1.0) * 100.0),
+                        None => println!("  {name:17} measured {:10.2} {unit}", f(&x)),
+                    };
+                    row("Total impulse", "N·s", |f| f.impulse);
+                    row("Burn time", "s", |f| f.burn_time);
+                    row("Average thrust", "N", |f| f.average);
+                    row("Peak thrust", "N", |f| f.peak);
+                    row("Isp", "s", |f| f.isp);
+                    Some(c)
+                }
+            };
             if let Some(f) = opts.get("eng") {
-                write(f, &ThrustCurve::from_design(&m, &r)?.to_eng())?;
+                write(f, &measured.map_or(theory, Ok)?.to_eng())?;
             }
             if r.success { Ok(()) } else { Err("the motor did not complete its burn".into()) }
         }
@@ -184,6 +207,12 @@ fn run() -> Result<(), String> {
                         println!("{}\n  ERROR: {e}", s.name);
                     }
                 }
+            }
+            if let Some(f) = opts.get("ork") {
+                let curves = out.burns.iter().filter_map(|(k, b)| Some((k.clone(), b.curve().as_ref().ok()?.clone()))).collect();
+                let e = ork_save::save(&p.rocket, &curves, &p.sims)?;
+                std::fs::write(f, e.bytes).map_err(|e| format!("{f}: {e}"))?;
+                e.notes.iter().for_each(|n| println!("note: {n}"));
             }
             if let Some(f) = opts.get("save") {
                 write(f, &serde_json::to_string_pretty(&p).map_err(|e| e.to_string())?)?;
