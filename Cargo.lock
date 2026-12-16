@@ -2544,7 +2544,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "rc-flight"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flate2",
  "md5",
@@ -2556,7 +2556,7 @@ dependencies = [
 
 [[package]]
 name = "rc-motor"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_yaml_ng",
@@ -2621,7 +2621,7 @@ dependencies = [
 
 [[package]]
 name = "rocketcraft"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "eframe",
  "egui_kittest",
@@ -2636,7 +2636,7 @@ dependencies = [
 
 [[package]]
 name = "rocketcraft-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rc-flight",
  "rc-motor",

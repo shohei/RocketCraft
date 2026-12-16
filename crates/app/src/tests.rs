@@ -7,7 +7,7 @@ use egui_kittest::{kittest::Queryable, Harness};
 
 fn start(files: &[String]) -> Harness<'static, App> {
     let mut first = true;
-    let mut h = Harness::builder().with_size(vec2(1440.0, 900.0)).with_max_steps(400).build_state(
+    let mut h = Harness::builder().with_size(vec2(1440.0, 900.0)).with_max_steps(400).with_step_dt(0.01).build_state(
         move |ctx, app: &mut App| {
             if std::mem::take(&mut first) {
                 theme::apply(ctx);
@@ -20,6 +20,7 @@ fn start(files: &[String]) -> Harness<'static, App> {
     h
 }
 
+/// Steps are short: waiting for a slow computation must not outlast a message.
 fn settle(h: &mut Harness<'static, App>) {
     h.run_steps(3);
     let begin = std::time::Instant::now();
