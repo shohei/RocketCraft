@@ -1,86 +1,94 @@
+<img src="crates/app/assets/icon.png" width="128" alt="">
+
 # RocketCraft
 
-固体ロケットモーターの設計と、ロケットの飛行シミュレーションを一つにしたデスクトップアプリです。
-[openMotor](https://github.com/reilleya/openMotor) と [OpenRocket](https://github.com/openrocket/openrocket) の計算をRustで書き直し、直接つないでいます。
+English | [日本語](README.ja.md)
 
-![モーター](docs/motor.png)
-![ロケット](docs/rocket.png)
-![飛行](docs/flight.png)
+A desktop app that combines solid rocket motor design with rocket flight simulation.
+The calculations of [openMotor](https://github.com/reilleya/openMotor) and [OpenRocket](https://github.com/openrocket/openrocket) are rewritten in Rust and connected directly.
 
-## 起動
+![Motor](docs/motor.png)
+![Rocket](docs/rocket.png)
+![Flight](docs/flight.png)
+
+## Running
 
 ```sh
 cargo run --release -p rocketcraft            # GUI
 cargo run --release -p rocketcraft-cli -- --help
 ```
 
-## 使い方
+To build the distribution packages (a universal macOS `.dmg` and a Windows x64 `.zip`), run `scripts/package.sh` on a Mac. They are written to `dist/`.
+The required tools are listed at the top of the script.
 
-1. **Motor**: グレインとノズルを編集するか、openMotorの `.ric` を開く。
-2. **Use in Rocket**: モーターを機体に搭載する。書き出しは不要。
-3. **Flight**: 結果を見る。以後モーターを編集すると、飛行も自動で再計算される。
+## Usage
 
-機体は **Rocket** で編集するか、OpenRocketの `.ork` を開きます。ファイルはドラッグ&ドロップでも開けます。
-`.ric` にはケースの寸法と質量が入っていないため、推定値が入ります。**Case で実物の値に直してください。** 飛行結果に影響します。
+1. **Motor**: edit the grains and nozzle, or open an openMotor `.ric` file.
+2. **Use in Rocket**: install the motor in the rocket. No export is needed.
+3. **Flight**: see the results. Later edits to the motor recalculate the flight automatically.
 
-| キー | 動作 |
+Edit the airframe in **Rocket**, or open an OpenRocket `.ork` file. You can also open files by drag and drop.
+A `.ric` file does not contain the case dimensions or mass, so RocketCraft fills in estimates. **Replace them with the real values under Case.** They affect the flight results.
+
+| Key | Action |
 |---|---|
-| `1` `2` `3` | ワークスペース切り替え |
-| `S` | コマンド検索 |
-| `Space` | 燃焼・飛行の再生 |
-| ドラッグ / 右ドラッグ / スクロール | 回転 / 移動 / 拡大 |
+| `1` `2` `3` | Switch workspace |
+| `S` | Search commands |
+| `Space` | Play the burn or flight |
+| Drag / right-drag / scroll | Rotate / pan / zoom |
 
-CLIでも同じ連携ができます。
+The CLI connects motor and rocket in the same way.
 
 ```sh
 rocketcraft-cli fly rocket.ork --motor motor.ric --csv flight.csv
 ```
 
-## 対応ファイル
+## Supported files
 
-| 形式 | 読み込み | 書き出し |
+| Format | Read | Write |
 |---|---|---|
-| `.rcraft`(プロジェクト) | ○ | ○ |
-| `.ric`(openMotor) | ○ | ○ |
-| `.ork`(OpenRocket) | ○ | × |
-| `.eng` | ○ | ○ |
-| `.rse` | ○ | × |
-| CSV | × | ○ |
+| `.rcraft` (project) | Yes | Yes |
+| `.ric` (openMotor) | Yes | Yes |
+| `.ork` (OpenRocket) | Yes | No |
+| `.eng` | Yes | Yes |
+| `.rse` | Yes | No |
+| CSV | No | Yes |
 
-## 精度の確認
+## Accuracy
 
-- **燃焼**: openMotorの回帰テスト用モーター18種と比較し、最大差0.86%。
-- **飛行**: OpenRocket付属サンプルのうち、全機能に対応できた41フライトで、保存済みの最高高度との差は平均0.15%、最大0.51%。
+- **Burn**: compared with 18 motors from openMotor's regression tests, the largest difference is 0.86%.
+- **Flight**: across the 41 flights in OpenRocket's bundled examples whose features are all supported, apogee differs from the stored value by 0.15% on average and 0.51% at most.
 
-上流のリポジトリを取得すれば再現できます。
+To reproduce this, check out the upstream repositories and run:
 
 ```sh
 OPENMOTOR_DIR=../openMotor OPENROCKET_DIR=../openrocket cargo test --workspace -- --nocapture
 ```
 
-これは元ソフトとの一致を示すもので、実機の飛行との一致を保証するものではありません。
+This shows agreement with the original software. It does not guarantee agreement with real flights.
 
-## 未対応
+## Not supported
 
-- ストラップオンブースター、ポッド、チューブフィン: 読み込み時に警告し、その部品を除いて計算する。結果は大きくずれる。
-- OpenRocketの拡張機能とスクリプト(空中発射、ロール制御など): 実行せず、画面で知らせる。
-- 部品・市販モーターのデータベース、最適化、印刷、多層風。
-- フィンと胴体の干渉は細長体理論による近似で、OpenRocketが使うNACA 1307の図表補間とは異なる。超音速では差が出る可能性がある。
+- Strap-on boosters, pods and tube fins: RocketCraft warns when loading them and leaves those parts out of the calculation. The results will be far off.
+- OpenRocket extensions and scripts (air start, roll control and so on): they are not run, and the app tells you so.
+- Databases of parts and commercial motors, optimization, printing, and multi-level wind.
+- Fin-body interference uses a slender-body approximation, not the NACA 1307 chart interpolation that OpenRocket uses. Results may differ at supersonic speeds.
 
-## 構成
+## Structure
 
-| クレート | 内容 |
+| Crate | Contents |
 |---|---|
-| `crates/motor` | 内部弾道 |
-| `crates/flight` | 機体、空力、6自由度飛行、モーターとの連携 |
+| `crates/motor` | Internal ballistics |
+| `crates/flight` | Airframe, aerodynamics, 6-DOF flight, and the link to the motor |
 | `crates/app` | GUI |
-| `crates/cli` | コマンドライン |
+| `crates/cli` | Command line |
 
-## 安全
+## Safety
 
-計算結果だけを根拠に、モーターの製作・点火や打ち上げをしないでください。内蔵の推進薬は一般的な値で、実測値ではありません。法令と射場の規則に従ってください。
+Do not build or ignite a motor, or launch a rocket, on the basis of these results alone. The built-in propellants use typical values, not measured ones. Follow the law and the rules of your launch site.
 
-## ライセンス
+## License
 
-GPL-3.0-or-later。openMotorとOpenRocketはどちらもGPL-3.0で、本ソフトはその派生物です。
-画面構成は [SolidCraft](https://github.com/tangency-labs/solidcraft) を参考にしました。SolidCraftのコード、名称、ロゴ、アイコンは含まず、提携関係もありません。
+(c) 2026 Shohei Aoki. Released under [GPL-3.0](LICENSE) (`GPL-3.0-only`).
+openMotor and OpenRocket are both GPL-3.0, and this software is a derivative work of them.
+The screen layout is modelled on [SolidCraft](https://github.com/tangency-labs/solidcraft). RocketCraft contains none of SolidCraft's code, name, logo or icons, and is not affiliated with it.
