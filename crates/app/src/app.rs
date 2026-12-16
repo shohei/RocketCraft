@@ -1,5 +1,6 @@
 //! Application state, commands and file handling.
 use crate::doc::{Doc, MotorPart, Space};
+use crate::update::{self, Updater};
 use crate::{chrome, theme, ui_flight, ui_motor, ui_rocket};
 use eframe::egui::{self, Key, Modifiers};
 use rc_flight::project::{Design, Project, Sim};
@@ -19,6 +20,7 @@ pub struct App {
     pub closing: Option<usize>,
     /// The app icon, while the About window is open.
     pub about: Option<egui::TextureHandle>,
+    pub updater: Updater,
     quit: bool,
     shot: Option<(PathBuf, u32)>,
 }
@@ -163,6 +165,7 @@ pub static FILE: &[Cmd] = &[
         |a| a.pick("Motor, rocket or project", &["rcraft", "ric", "ork", "eng", "rse", "csv"])),
     cmd("file.save", "Save", "save", "Save the project.", |a| { a.save(false); }),
     cmd("file.saveas", "Save As...", "save", "Save the project under a new name.", |a| { a.save(true); }),
+    cmd("file.update", "Check for Updates...", "import", "Look for a newer version of RocketCraft.", |a| a.updater.check()),
 ];
 
 impl App {
@@ -175,6 +178,7 @@ impl App {
             toast: None,
             closing: None,
             about: None,
+            updater: Updater::default(),
             quit: false,
             shot: None,
         };
@@ -722,6 +726,7 @@ impl App {
 
     pub fn frame(&mut self, ctx: &egui::Context) {
         self.shortcuts(ctx);
+        update::tick(self, ctx);
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         for p in dropped.into_iter().filter_map(|f| f.path) {
             self.open(&p);
@@ -815,6 +820,12 @@ impl App {
     pub fn keep_open(&mut self) {
         self.closing = None;
         self.quit = false;
+        self.updater.relaunch = false;
+    }
+
+    /// Released builds look for updates by themselves, but not while taking a screenshot.
+    pub fn watch_releases(&mut self) {
+        self.updater = Updater::new(!cfg!(debug_assertions) && self.shot.is_none());
     }
 
     fn screenshot(&mut self, ctx: &egui::Context) {
@@ -959,5 +970,9 @@ pub fn grain_templates(g: &Grain) -> Vec<Grain> {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         self.frame(ctx);
+    }
+
+    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
+        self.updater.exit();
     }
 }

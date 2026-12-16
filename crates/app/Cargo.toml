@@ -17,6 +17,10 @@ eframe = "0.33"
 egui_plot = "0.34"
 rfd = "0.15"
 png = "0.18"
+sha2 = "0.10"
+ureq = "3"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
 [dev-dependencies]
 egui_kittest = "0.33"
 

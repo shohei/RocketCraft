@@ -12,6 +12,7 @@ mod theme;
 mod ui_flight;
 mod ui_motor;
 mod ui_rocket;
+mod update;
 mod view;
 
 use eframe::egui;
@@ -39,7 +40,9 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             theme::apply(&cc.egui_ctx);
-            Ok(Box::new(app::App::new(&files)))
+            let mut app = app::App::new(&files);
+            app.watch_releases();
+            Ok(Box::new(app))
         }),
     )
 }

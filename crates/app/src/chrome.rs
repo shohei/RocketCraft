@@ -107,6 +107,7 @@ pub fn title_bar(app: &mut App, ctx: &egui::Context) {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(12.0);
                 ui.label(theme::dim(format!("v{}", env!("CARGO_PKG_VERSION"))).size(12.0));
+                crate::update::pill(app, ui);
                 if app.doc().stale() {
                     ui.add(egui::Spinner::new().size(14.0).color(theme::ACCENT));
                 }
@@ -260,6 +261,7 @@ pub fn history_bar(app: &mut App, ctx: &egui::Context) {
 
 pub fn overlays(app: &mut App, ctx: &egui::Context) {
     about(app, ctx);
+    crate::update::window(app, ctx);
     search(app, ctx);
     // Unsaved changes.
     if let Some(i) = app.closing {

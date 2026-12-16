@@ -201,6 +201,34 @@ fn the_flight_time_does_not_reach_the_motor_chart() {
 }
 
 #[test]
+fn a_newer_release_is_offered_but_never_forced() {
+    use crate::update::{Release, State};
+    let mut h = start(&[]);
+    assert!(h.query_by_label_contains("Update to").is_none());
+    let r = Release { version: "99.0.0".into(), notes: "**Faster**".into(), package: None };
+    h.state().updater.set(State::Available(r));
+    settle(&mut h);
+    assert!(!h.state().updater.open, "nothing opens by itself");
+    click(&mut h, "Update to 99.0.0");
+    h.get_by_label("Faster");
+    h.get_by_label("Open download page");
+    assert!(h.query_by_label("Update and restart").is_none(), "this build cannot replace itself");
+    click(&mut h, "Later");
+    assert!(!h.state().updater.open);
+    h.get_by_label("Update to 99.0.0");
+}
+
+#[test]
+fn cancelling_the_close_also_cancels_the_restart() {
+    let mut h = start(&[]);
+    h.state_mut().updater.relaunch = true;
+    h.state_mut().closing = Some(0);
+    settle(&mut h);
+    click(&mut h, "Cancel");
+    assert!(!h.state().updater.relaunch);
+}
+
+#[test]
 fn about_shows_the_copyright_and_closes() {
     let mut h = start(&[]);
     if cfg!(target_os = "macos") {

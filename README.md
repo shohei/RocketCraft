@@ -84,6 +84,14 @@ This shows agreement with the original software. It does not guarantee agreement
 - Databases of parts and commercial motors, optimization, printing, and multi-level wind.
 - Fin-body interference uses a slender-body approximation, not the NACA 1307 chart interpolation that OpenRocket uses. Results may differ at supersonic speeds.
 
+## Updates
+
+When a newer release is out, **Update to x.y.z** appears at the top right. Click it, then **Update and restart**: RocketCraft downloads the release, checks its SHA-256 against the value GitHub states, replaces itself and starts again. You are asked about unsaved projects first. **File > Check for Updates** looks right away.
+
+- At startup, and once a day while open, RocketCraft asks GitHub for the latest release. It sends nothing about you or your designs. The update window has a checkbox to turn this off.
+- On macOS, the app must be in a folder you can write to, such as Applications. `rocketcraft-cli` is not updated there; on Windows it is, when it sits beside the app.
+- Version 0.1.2 and earlier cannot update themselves. Install the next version by hand once.
+
 ## Structure
 
 | Crate | Contents |
