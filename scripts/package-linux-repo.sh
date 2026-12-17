@@ -22,6 +22,7 @@ touch "$out/.nojekyll"
 # The download links carry the version, so make its GitHub release first.
 cp -R site/. "$out/"
 sed "s/@VERSION@/$version/g" site/index.html > "$out/index.html"
+sed "s/@DATE@/$(date -u +%F)/" site/sitemap.xml > "$out/sitemap.xml"
 cat > "$out/rocketcraft.repo" <<R
 [rocketcraft]
 name=RocketCraft
