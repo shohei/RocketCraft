@@ -6,7 +6,7 @@ abstract: "A desktop app that combines solid rocket motor design with rocket fli
 authors:
   - family-names: "Aoki"
     given-names: "Shohei"
-version: 0.1.7
+version: 0.1.8
 date-released: 2026-12-17
 license: GPL-3.0-only
 url: "https://github.com/shohei/RocketCraft"
