@@ -11,14 +11,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = "shohei/RocketCraft"
-OLD = "shohei/RocketCraft-releases"  # releases up to 0.1.6
 out = Path(sys.argv[1])
 today = datetime.now(timezone.utc).date().isoformat()
 
 
 def api(path, token=None):
     env = {**os.environ, "GH_TOKEN": token} if token else None
-    text = subprocess.run(["gh", "api", "--paginate", "--slurp", path], env=env, check=True, capture_output=True, text=True).stdout
+    text = subprocess.run(["gh", "api", "--paginate", "--slurp", path], env=env, check=True, stdout=subprocess.PIPE, text=True).stdout
     return json.loads(text)
 
 
@@ -41,14 +40,13 @@ def table(head, rows):
 
 # Downloads: the totals as they stand today.
 now = [
-    [today, repo, release["tag_name"], asset["name"], str(asset["download_count"])]
-    for repo in (REPO, OLD)
-    for page in api(f"repos/{repo}/releases?per_page=100")
+    [today, release["tag_name"], asset["name"], str(asset["download_count"])]
+    for page in api(f"repos/{REPO}/releases?per_page=100")
     for release in page
     for asset in release["assets"]
 ]
 downloads = [r for r in read("downloads.csv") if r[0] != today] + now
-write("downloads.csv", ["date", "repository", "version", "file", "total"], downloads)
+write("downloads.csv", ["date", "version", "file", "total"], downloads)
 
 # Traffic: one row a day. The last 14 days are read again, because the newest day is incomplete.
 token = os.environ.get("TRAFFIC_TOKEN")
@@ -68,9 +66,9 @@ else:
 
 # Summary
 totals, versions = defaultdict(int), defaultdict(int)
-for date, _, _, _, total in downloads:
+for date, _, _, total in downloads:
     totals[date] += int(total)
-for _, _, version, _, total in now:
+for _, version, _, total in now:
     versions[version] += int(total)
 dates = sorted(totals)
 daily = [[d, totals[d], f"{totals[d] - totals[p]:+}" if p else ""] for p, d in zip([None, *dates], dates)]
