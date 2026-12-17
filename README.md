@@ -15,13 +15,16 @@ The calculations of [openMotor](https://github.com/reilleya/openMotor) and [Open
 
 ```sh
 # Ubuntu, Debian
-curl -LO https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.5/rocketcraft_0.1.5-1_amd64.deb
-sudo apt install ./rocketcraft_0.1.5-1_amd64.deb
-# Fedora, RHEL
-sudo dnf install https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.5/rocketcraft-0.1.5-1.x86_64.rpm
+sudo curl -fsSLo /usr/share/keyrings/rocketcraft.gpg https://shohei.github.io/RocketCraft-releases/rocketcraft.gpg
+echo "deb [signed-by=/usr/share/keyrings/rocketcraft.gpg] https://shohei.github.io/RocketCraft-releases/apt stable main" | sudo tee /etc/apt/sources.list.d/rocketcraft.list
+sudo apt update
+sudo apt install rocketcraft
+# Fedora, RHEL 9
+sudo curl -fsSLo /etc/yum.repos.d/rocketcraft.repo https://shohei.github.io/RocketCraft-releases/rocketcraft.repo
+sudo dnf install rocketcraft
 ```
 
-On arm64, use `_arm64.deb` or `.aarch64.rpm`. The commands are `rocketcraft` and `rocketcraft-cli`.
+This works on x86_64 and arm64. The signing key's fingerprint is `3504 04C5 9ED0 90F5 2D3A A40B 8899 E6CF BC67 2C68`. The commands are `rocketcraft` and `rocketcraft-cli`.
 
 ## Running
 
@@ -33,6 +36,7 @@ cargo run --release -p rocketcraft-cli -- --help
 To build the distribution packages (a universal macOS `.dmg` and a Windows x64 `.zip`), run `scripts/package.sh` on a Mac. They are written to `dist/`.
 The required tools are listed at the top of the script.
 For the Linux packages (`.deb` and `.rpm`, x86_64 and arm64), run `scripts/package-linux.sh`. It needs only Docker.
+Then `scripts/package-linux-repo.sh --publish` signs them and puts them in the apt and dnf repository. It needs the signing key in `~/.config/rocketcraft`.
 
 ## Usage
 
@@ -103,7 +107,7 @@ When a newer release is out, **Update to x.y.z** appears at the top right. Click
 
 - At startup, and once a day while open, RocketCraft asks GitHub for the latest release. It sends nothing about you or your designs. The update window has a checkbox to turn this off.
 - On macOS, the app must be in a folder you can write to, such as Applications. `rocketcraft-cli` is not updated there; on Windows it is, when it sits beside the app.
-- On Linux, RocketCraft shows that a newer version is out but does not install it. Install the new package in the same way as the first.
+- On Linux, RocketCraft shows that a newer version is out but does not install it. `sudo apt update && sudo apt upgrade` or `sudo dnf upgrade` does.
 - Version 0.1.2 and earlier cannot update themselves. Install the next version by hand once.
 
 ## Structure
