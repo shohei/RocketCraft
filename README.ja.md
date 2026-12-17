@@ -11,6 +11,18 @@
 ![ロケット](docs/rocket.png)
 ![飛行](docs/flight.png)
 
+## Linuxへのインストール
+
+```sh
+# Ubuntu, Debian
+curl -LO https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.4/rocketcraft_0.1.4-1_amd64.deb
+sudo apt install ./rocketcraft_0.1.4-1_amd64.deb
+# Fedora, RHEL
+sudo dnf install https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.4/rocketcraft-0.1.4-1.x86_64.rpm
+```
+
+arm64では `_arm64.deb` または `.aarch64.rpm` を使います。コマンド名は `rocketcraft` と `rocketcraft-cli` です。
+
 ## 起動
 
 ```sh
@@ -20,6 +32,7 @@ cargo run --release -p rocketcraft-cli -- --help
 
 配布用パッケージ(macOSユニバーサル版 `.dmg` とWindows x64版 `.zip`)は、Macで `scripts/package.sh` を実行すると `dist/` にできます。
 必要なツールはスクリプトの冒頭に書いてあります。
+Linux用パッケージ(`.deb` と `.rpm`、x86_64とarm64)は `scripts/package-linux.sh` で作ります。必要なのはDockerだけです。
 
 ## 使い方
 
@@ -90,6 +103,7 @@ OPENMOTOR_DIR=../openMotor OPENROCKET_DIR=../openrocket cargo test --workspace -
 
 - 起動時と、起動中は1日1回、GitHubに最新リリースを問い合わせます。利用者や設計の情報は送りません。更新ウィンドウのチェックボックスで止められます。
 - macOSでは、アプリが「アプリケーション」など書き込めるフォルダにある必要があります。`rocketcraft-cli` は、macOSでは更新されません。Windowsではアプリと同じフォルダにあれば更新されます。
+- Linuxでは新しい版があることを知らせるだけで、自動では更新しません。初回と同じ方法で新しいパッケージを入れてください。
 - 0.1.2以前には更新機能がありません。次の版は一度だけ手動でインストールしてください。
 
 ## 構成

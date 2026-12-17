@@ -1,0 +1,7 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: RocketCraft
+
+Files: *
+Copyright: 2026 Shohei Aoki
+License: GPL-3.0-only
+ The full text is in the file LICENSE in this directory.

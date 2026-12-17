@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RocketCraft
+Comment=Integrated solid-motor and rocket flight design
+Comment[ja]=固体ロケットモーターの設計と飛行シミュレーション
+Exec=rocketcraft %F
+Icon=rocketcraft
+Terminal=false
+Categories=Education;Science;Engineering;
+Keywords=rocket;motor;simulation;
+MimeType=application/x-rocketcraft;application/x-openmotor;application/x-openrocket;
+StartupWMClass=rocketcraft

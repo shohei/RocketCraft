@@ -11,6 +11,18 @@ The calculations of [openMotor](https://github.com/reilleya/openMotor) and [Open
 ![Rocket](docs/rocket.png)
 ![Flight](docs/flight.png)
 
+## Installing on Linux
+
+```sh
+# Ubuntu, Debian
+curl -LO https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.4/rocketcraft_0.1.4-1_amd64.deb
+sudo apt install ./rocketcraft_0.1.4-1_amd64.deb
+# Fedora, RHEL
+sudo dnf install https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.4/rocketcraft-0.1.4-1.x86_64.rpm
+```
+
+On arm64, use `_arm64.deb` or `.aarch64.rpm`. The commands are `rocketcraft` and `rocketcraft-cli`.
+
 ## Running
 
 ```sh
@@ -20,6 +32,7 @@ cargo run --release -p rocketcraft-cli -- --help
 
 To build the distribution packages (a universal macOS `.dmg` and a Windows x64 `.zip`), run `scripts/package.sh` on a Mac. They are written to `dist/`.
 The required tools are listed at the top of the script.
+For the Linux packages (`.deb` and `.rpm`, x86_64 and arm64), run `scripts/package-linux.sh`. It needs only Docker.
 
 ## Usage
 
@@ -90,6 +103,7 @@ When a newer release is out, **Update to x.y.z** appears at the top right. Click
 
 - At startup, and once a day while open, RocketCraft asks GitHub for the latest release. It sends nothing about you or your designs. The update window has a checkbox to turn this off.
 - On macOS, the app must be in a folder you can write to, such as Applications. `rocketcraft-cli` is not updated there; on Windows it is, when it sits beside the app.
+- On Linux, RocketCraft shows that a newer version is out but does not install it. Install the new package in the same way as the first.
 - Version 0.1.2 and earlier cannot update themselves. Install the next version by hand once.
 
 ## Structure
