@@ -8,17 +8,12 @@ Downloads include automatic updates, repeated downloads and bots. Installs with 
 | Version | Downloads |
 | --- | --- |
 | v0.1.7 | 15 |
-| v0.1.6 | 6 |
-| v0.1.5 | 7 |
-| v0.1.2 | 2 |
-| v0.1.1 | 2 |
-| v0.1.0 | 3 |
 
 ## Downloads by day
 
-| Date | Total | Change |
+| Date | Total | New |
 | --- | --- | --- |
-| 2026-12-17 | 35 |  |
+| 2026-12-17 | 15 |  |
 
 ## Repository views
 
