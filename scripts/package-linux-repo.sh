@@ -1,14 +1,14 @@
 #!/bin/sh
 # Make the signed apt and dnf repository from the packages in dist/, in target/linux-repo.
 # Needs only Docker. With --publish, put it on GitHub Pages (branch gh-pages of
-# shohei/RocketCraft-releases, which holds only the latest version).
+# shohei/RocketCraft, which holds only the latest version).
 # The signing key is made on the first run and kept outside the project:
 # back it up, because installed copies accept updates only from this key.
 set -eu
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 keys="${ROCKETCRAFT_KEYS:-$HOME/.config/rocketcraft}"
-url=https://shohei.github.io/RocketCraft-releases
+url=https://shohei.github.io/RocketCraft
 out=target/linux-repo
 umask 077
 mkdir -p "$keys"
@@ -69,6 +69,6 @@ if [ "${1:-}" = --publish ]; then
     git init -q -b gh-pages
     git add -A
     git -c user.name='Shohei Aoki' -c user.email=855816+shohei@users.noreply.github.com commit -q -m "RocketCraft $version for apt and dnf"
-    git push -q --force git@github.com:shohei/RocketCraft-releases.git gh-pages
+    git push -q --force git@github.com:shohei/RocketCraft.git gh-pages
     rm -rf .git
 fi

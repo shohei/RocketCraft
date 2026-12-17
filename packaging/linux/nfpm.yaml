@@ -11,7 +11,7 @@ description: |
   Integrated solid-motor and rocket flight design
   Design solid rocket motors, put them in a rocket and simulate the flight.
   Includes the desktop app (rocketcraft) and a command line (rocketcraft-cli).
-homepage: https://github.com/shohei/RocketCraft-releases
+homepage: https://github.com/shohei/RocketCraft
 license: GPL-3.0-only
 contents:
   - src: target/linux/${TARGET}/release/RocketCraft

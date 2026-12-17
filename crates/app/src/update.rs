@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 /// The repository that holds the releases. It has to be public: requests carry no credentials.
 macro_rules! repo {
     () => {
-        "shohei/RocketCraft-releases"
+        "shohei/RocketCraft"
     };
 }
 const LATEST: &str = concat!("https://api.github.com/repos/", repo!(), "/releases/latest");

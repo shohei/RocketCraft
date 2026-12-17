@@ -15,12 +15,12 @@ The calculations of [openMotor](https://github.com/reilleya/openMotor) and [Open
 
 ```sh
 # Ubuntu, Debian
-sudo curl -fsSLo /usr/share/keyrings/rocketcraft.gpg https://shohei.github.io/RocketCraft-releases/rocketcraft.gpg
-echo "deb [signed-by=/usr/share/keyrings/rocketcraft.gpg] https://shohei.github.io/RocketCraft-releases/apt stable main" | sudo tee /etc/apt/sources.list.d/rocketcraft.list
+sudo curl -fsSLo /usr/share/keyrings/rocketcraft.gpg https://shohei.github.io/RocketCraft/rocketcraft.gpg
+echo "deb [signed-by=/usr/share/keyrings/rocketcraft.gpg] https://shohei.github.io/RocketCraft/apt stable main" | sudo tee /etc/apt/sources.list.d/rocketcraft.list
 sudo apt update
 sudo apt install rocketcraft
 # Fedora, RHEL 9
-sudo curl -fsSLo /etc/yum.repos.d/rocketcraft.repo https://shohei.github.io/RocketCraft-releases/rocketcraft.repo
+sudo curl -fsSLo /etc/yum.repos.d/rocketcraft.repo https://shohei.github.io/RocketCraft/rocketcraft.repo
 sudo dnf install rocketcraft
 ```
 
