@@ -4,6 +4,8 @@
 
 [English](README.md) | 日本語
 
+**[Webサイト・ダウンロード](https://shohei.github.io/RocketCraft/)**(英語) | **[チュートリアル動画](https://www.youtube.com/watch?v=mKC5-bjYEUs)**(4分、画面の説明は英語)
+
 固体ロケットモーターの設計と、ロケットの飛行シミュレーションを一つにしたデスクトップアプリです。
 [openMotor](https://github.com/reilleya/openMotor) と [OpenRocket](https://github.com/openrocket/openrocket) の計算をRustで書き直し、直接つないでいます。
 

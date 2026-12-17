@@ -4,6 +4,8 @@
 
 English | [日本語](README.ja.md)
 
+**[Web site and downloads](https://shohei.github.io/RocketCraft/)** | **[Tutorial video](https://www.youtube.com/watch?v=mKC5-bjYEUs)** (4 min)
+
 A desktop app that combines solid rocket motor design with rocket flight simulation.
 The calculations of [openMotor](https://github.com/reilleya/openMotor) and [OpenRocket](https://github.com/openrocket/openrocket) are rewritten in Rust and connected directly.
 
