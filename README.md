@@ -130,8 +130,9 @@ Do not build or ignite a motor, or launch a rocket, on the basis of these result
 
 If you use RocketCraft in a paper or report, please cite the version you used:
 
-> Aoki, S. (2026). *RocketCraft* (Version x.y.z) [Computer software]. https://github.com/shohei/RocketCraft
+> Aoki, S. (2026). *RocketCraft* (Version x.y.z) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25336398
 
+This DOI stands for all versions. [Zenodo](https://doi.org/10.5281/zenodo.25336398) also lists one for each version from 0.1.8 on.
 **Cite this repository** on the GitHub page gives the same for the latest version as APA or BibTeX, from [CITATION.cff](CITATION.cff).
 Please also cite [openMotor](https://github.com/reilleya/openMotor) and [OpenRocket](https://github.com/openrocket/openrocket), whose calculations RocketCraft is based on.
 

@@ -130,8 +130,9 @@ OPENMOTOR_DIR=../openMotor OPENROCKET_DIR=../openrocket cargo test --workspace -
 
 論文や報告書でRocketCraftを使った場合は、使用したバージョンを入れて引用してください。
 
-> Aoki, S. (2026). *RocketCraft* (Version x.y.z) [Computer software]. https://github.com/shohei/RocketCraft
+> Aoki, S. (2026). *RocketCraft* (Version x.y.z) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25336398
 
+このDOIは全バージョン共通です。0.1.8以降は、バージョンごとのDOIも [Zenodo](https://doi.org/10.5281/zenodo.25336398) にあります。
 GitHubのページの **Cite this repository** から、最新版の引用をAPAやBibTeXの形式でコピーできます([CITATION.cff](CITATION.cff))。
 計算の元になった [openMotor](https://github.com/reilleya/openMotor) と [OpenRocket](https://github.com/openrocket/openrocket) も、併せて引用してください。
 
