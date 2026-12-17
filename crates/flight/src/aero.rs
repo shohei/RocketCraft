@@ -3,13 +3,16 @@
 //! Geometry is reduced once in [`Aero::new`]; [`Aero::forces`] is then cheap enough
 //! to call four times per integration step.
 use crate::atmosphere::Air;
+use crate::interference::{cant_factor, fin_factor, simple_factor, Interference};
 use crate::layout::{Layout, Placed};
 use crate::mass::skin;
 use crate::math::{fit_poly, poly, Table};
 use crate::model::*;
 use std::f64::consts::PI;
 
-const STALL: f64 = 17.5 * PI / 180.0;
+const STALL: f64 = 20.0 * PI / 180.0;
+/// The detailed interference model fades out between here and the stall.
+const SMALL_ANGLE: f64 = 10.0 * PI / 180.0;
 const SUBSONIC: f64 = 0.9;
 const SUPERSONIC: f64 = 1.5;
 const GAMMA: f64 = 1.4;
@@ -98,8 +101,9 @@ struct FinPart {
     chords: [f64; STRIPS],
     roll_sum: f64,
     crowding: f64,
-    /// Centre of the lift that fins induce on a cylindrical body.
-    carry_x: Option<f64>,
+    /// `None` for shapes that only the simple factor covers.
+    interference: Option<Interference>,
+    rectangular: bool,
     cd: Option<f64>,
 }
 
@@ -235,16 +239,6 @@ fn extend_subsonic(mut t: Table, sin_phi: f64) -> Table {
     t
 }
 
-/// Share of fin-body interference lift carried by the fins (slender-body theory, NACA 1307).
-fn fin_share(tau: f64) -> f64 {
-    if tau < 1e-6 {
-        return 1.0;
-    }
-    let inv = 1.0 / tau;
-    let angle = 0.5 * (0.5 * (inv - tau)).atan() + PI / 4.0;
-    2.0 / PI * ((1.0 + tau.powi(4)) * angle - tau * tau * (inv - tau + 2.0 * tau.atan())) / (1.0 - tau).powi(2)
-}
-
 fn supersonic_cp(ar_beta: f64) -> f64 {
     // Below this the published formula would move the CP ahead of the quarter chord.
     const LOW: f64 = 0.84;
@@ -277,7 +271,7 @@ fn fin_cp(mach: f64, aspect: f64) -> f64 {
 }
 
 impl FinPart {
-    fn new(p: &Placed, f: &Fins, crowd: u32, cylinder: bool) -> Option<FinPart> {
+    fn new(p: &Placed, f: &Fins, crowd: u32, body_end: Option<f64>) -> Option<FinPart> {
         let pts = f.planform.points();
         let (area, _, _) = f.planform.area_centroid();
         let span = f.planform.span();
@@ -328,14 +322,6 @@ impl FinPart {
             8 => 0.81,
             _ => 0.75,
         };
-        let carry_x = match (&f.planform, cylinder) {
-            (Planform::Trapezoid { root, tip, sweep, .. }, true) => {
-                // Induced lift sits near the root quarter chord, moved slightly aft by sweep.
-                let quarter = sweep + tip / 4.0 - root / 4.0;
-                Some(root / 4.0 + 0.2 * quarter)
-            }
-            _ => None,
-        };
         Some(FinPart {
             x: p.x,
             count: f.count,
@@ -356,7 +342,13 @@ impl FinPart {
             chords,
             roll_sum,
             crowding,
-            carry_x,
+            interference: match (&f.planform, body_end) {
+                (Planform::Trapezoid { root, tip, sweep, .. }, Some(end)) => {
+                    Interference::new(p.body_radius, span, *root, *tip, *sweep, 2.0 * span * span / area, end)
+                }
+                _ => None,
+            },
+            rectangular: matches!(&f.planform, Planform::Trapezoid { root, tip, .. } if (root - tip).abs() < 1e-8),
             cd: p.part.cd_override.value,
         })
     }
@@ -419,6 +411,22 @@ impl FinPart {
             sub(SUBSONIC) * (1.0 - f) + sup(SUPERSONIC) * f
         }
     }
+}
+
+/// Length of the cylinder from the front of a fin root: its tube and flush tubes after it.
+fn cylinder_behind(l: &Layout, fin: &Placed) -> Option<f64> {
+    let tube = &l.parts[fin.parent?];
+    let is_tube = |p: &Placed| matches!(p.part.kind, Kind::BodyTube { .. });
+    if !is_tube(tube) || fin.x < tube.x - 1e-8 {
+        return None;
+    }
+    let next = l.parts.iter().filter(|p| p.parent.is_none() && p.stage == tube.stage && p.x >= tube.end() - 1e-8);
+    let end = next
+        .filter(|p| !std::ptr::eq(*p, tube))
+        .take_while(|p| is_tube(p) && (p.fore - tube.aft).abs() < 1e-8)
+        .last()
+        .map_or(tube.end(), |p| p.end());
+    Some(end - fin.x)
 }
 
 impl Aero {
@@ -502,8 +510,7 @@ impl Aero {
                         .filter_map(|q| if let Kind::Fins(g) = &q.part.kind { Some(g.count) } else { None })
                         .sum::<u32>()
                         .max(f.count);
-                    let cylinder = p.parent.is_some_and(|i| matches!(l.parts[i].part.kind, Kind::BodyTube { .. }));
-                    if let Some(mut part) = FinPart::new(p, f, crowd, cylinder) {
+                    if let Some(mut part) = FinPart::new(p, f, crowd, cylinder_behind(l, p)) {
                         part.cd = covered;
                         fins.push(part);
                     }
@@ -590,20 +597,24 @@ impl Aero {
             let one = s.slope_area(mach, f.aoa, &self.slope) / self.ref_area;
             let facing: f64 = s.angles.iter().map(|a| (f.theta - a).sin().powi(2)).sum();
             let tau = s.body_r / (s.span + s.body_r);
-            let blend = ((SUPERSONIC - mach) / (SUPERSONIC - SUBSONIC)).clamp(0.0, 1.0);
-            let on_fin = fin_share(tau);
-            let total = 1.0 + tau + blend * tau * (1.0 + tau);
-            let on_body = (total - on_fin).max(0.0);
             let slope = one * facing * s.crowding;
-            let cp = s.x + s.mac_x + fin_cp(mach, s.aspect) * s.mac;
-            let carry = s.carry_x.map_or(cp, |c| s.x + c);
-            let cna = slope * (on_fin + on_body);
+            let cp = s.mac_x + fin_cp(mach, s.aspect) * s.mac;
+            let simple = simple_factor(tau, mach);
+            let (mut lift, mut turn) = (simple, simple * cp);
+            if let Some(i) = s.interference.as_ref().filter(|_| f.aoa < STALL) {
+                let t = ((f.aoa - SMALL_ANGLE) / (STALL - SMALL_ANGLE)).max(0.0);
+                let w = 1.0 - t * t * (3.0 - 2.0 * t);
+                let (fin, body) = (fin_factor(tau), i.carry(mach, one * self.ref_area / s.area));
+                lift += w * (fin + body.factor - simple);
+                turn += w * (fin * cp + body.factor * body.cp - simple * cp);
+            }
+            let cna = slope * lift;
             out.cna += cna;
-            moment += slope * (on_fin * cp + on_body * carry);
+            moment += slope * (lift * s.x + turn);
             out.cn += cna * f.aoa.min(STALL);
 
             let stall = (1.0 - (f.aoa - STALL) / (STALL / 2.0)).clamp(0.0, 1.0);
-            let drive = (s.mac_y + s.body_r) * one * (1.0 + tau) * s.cant / self.ref_len * stall;
+            let drive = (s.mac_y + s.body_r) * one * cant_factor(tau, mach, s.aspect, s.rectangular) * s.cant / self.ref_len * stall;
             let damp = s.roll_damping(mach, f.speed, f.roll_rate, &self.slope) / (self.ref_area * self.ref_len);
             out.croll += s.count as f64 * (drive - damp);
         }
@@ -759,11 +770,5 @@ mod tests {
             let f = a.forces(&Flow::steady(air, 0.01 * i as f64, 0.05), 0.8, 0.0);
             assert!(f.cd.is_finite() && f.cna > 0.0 && f.cp.is_finite(), "mach {}", 0.01 * i as f64);
         }
-    }
-
-    #[test]
-    fn slender_body_share_limits() {
-        assert!((fin_share(1e-5) - 1.0).abs() < 1e-3);
-        assert!((fin_share(0.999) - 2.0).abs() < 0.02);
     }
 }

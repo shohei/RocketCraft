@@ -7,6 +7,7 @@
 pub mod aero;
 pub mod atmosphere;
 pub mod curve;
+pub mod interference;
 pub mod layout;
 pub mod mass;
 pub mod math;

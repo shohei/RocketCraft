@@ -35,7 +35,8 @@ cargo run --release -p rocketcraft-cli -- --help
 
 To build the distribution packages (a universal macOS `.dmg` and a Windows x64 `.zip`), run `scripts/package.sh` on a Mac. They are written to `dist/`.
 The required tools are listed at the top of the script.
-For the Linux packages (`.deb` and `.rpm`, x86_64 and arm64), run `scripts/package-linux.sh`. It needs only Docker.
+For the Linux packages (`.deb` and `.rpm`, x86_64 and arm64), run `scripts/package-linux.sh`. It needs only Docker. To build them on a faster Linux machine, put its SSH name in `~/.config/rocketcraft/linux-host`.
+`scripts/package-all.sh` runs both at the same time.
 Then `scripts/package-linux-repo.sh --publish` signs them and puts them in the apt and dnf repository. It needs the signing key in `~/.config/rocketcraft`.
 
 ## Usage
@@ -84,7 +85,8 @@ rocketcraft-cli fly rocket.ork --motor motor.ric --csv flight.csv
 ## Accuracy
 
 - **Burn**: compared with 18 motors from openMotor's regression tests, the largest difference is 0.86%.
-- **Flight**: across the 41 flights in OpenRocket's bundled examples whose features are all supported, apogee differs from the stored value by 0.15% on average and 0.51% at most.
+- **Flight**: across the 41 flights in OpenRocket's bundled examples whose features are all supported, apogee differs from the stored value by 0.16% on average and 0.52% at most. The examples are those of OpenRocket 26.11 beta.
+- **CP**: fin-body interference follows OpenRocket 26.11 (NACA Report 1307). OpenRocket 24.12 and earlier use a smaller fin lift, so they place the CP further forward.
 
 To reproduce this, check out the upstream repositories and run:
 
@@ -99,7 +101,6 @@ This shows agreement with the original software. It does not guarantee agreement
 - Strap-on boosters, pods and tube fins: RocketCraft warns when loading them and leaves those parts out of the calculation. The results will be far off.
 - OpenRocket extensions and scripts (air start, roll control and so on): they are not run, and the app tells you so.
 - Databases of parts and commercial motors, optimization, printing, and multi-level wind.
-- Fin-body interference uses a slender-body approximation, not the NACA 1307 chart interpolation that OpenRocket uses. Results may differ at supersonic speeds.
 
 ## Updates
 

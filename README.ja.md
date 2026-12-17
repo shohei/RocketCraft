@@ -35,7 +35,8 @@ cargo run --release -p rocketcraft-cli -- --help
 
 配布用パッケージ(macOSユニバーサル版 `.dmg` とWindows x64版 `.zip`)は、Macで `scripts/package.sh` を実行すると `dist/` にできます。
 必要なツールはスクリプトの冒頭に書いてあります。
-Linux用パッケージ(`.deb` と `.rpm`、x86_64とarm64)は `scripts/package-linux.sh` で作ります。必要なのはDockerだけです。
+Linux用パッケージ(`.deb` と `.rpm`、x86_64とarm64)は `scripts/package-linux.sh` で作ります。必要なのはDockerだけです。別のLinuxマシンでビルドするには、そのSSH名を `~/.config/rocketcraft/linux-host` に書きます。
+`scripts/package-all.sh` は両方を同時に実行します。
 続けて `scripts/package-linux-repo.sh --publish` を実行すると、署名してapt/dnfリポジトリに公開します。`~/.config/rocketcraft` の署名鍵が必要です。
 
 ## 使い方
@@ -84,7 +85,8 @@ rocketcraft-cli fly rocket.ork --motor motor.ric --csv flight.csv
 ## 精度の確認
 
 - **燃焼**: openMotorの回帰テスト用モーター18種と比較し、最大差0.86%。
-- **飛行**: OpenRocket付属サンプルのうち、全機能に対応できた41フライトで、保存済みの最高高度との差は平均0.15%、最大0.51%。
+- **飛行**: OpenRocket付属サンプルのうち、全機能に対応できた41フライトで、保存済みの最高高度との差は平均0.16%、最大0.52%。サンプルはOpenRocket 26.11 betaのもの。
+- **CP**: フィンと胴体の干渉はOpenRocket 26.11と同じ方式(NACA Report 1307)。OpenRocket 24.12以前はフィンの揚力を小さく見積もるため、CPがより前方に出る。
 
 上流のリポジトリを取得すれば再現できます。
 
@@ -99,7 +101,6 @@ OPENMOTOR_DIR=../openMotor OPENROCKET_DIR=../openrocket cargo test --workspace -
 - ストラップオンブースター、ポッド、チューブフィン: 読み込み時に警告し、その部品を除いて計算する。結果は大きくずれる。
 - OpenRocketの拡張機能とスクリプト(空中発射、ロール制御など): 実行せず、画面で知らせる。
 - 部品・市販モーターのデータベース、最適化、印刷、多層風。
-- フィンと胴体の干渉は細長体理論による近似で、OpenRocketが使うNACA 1307の図表補間とは異なる。超音速では差が出る可能性がある。
 
 ## 更新
 

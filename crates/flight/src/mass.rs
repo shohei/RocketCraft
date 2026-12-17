@@ -69,7 +69,7 @@ pub fn skin(p: &Placed) -> Skin {
 /// A revolved shell integrated slice by slice, relative to the part front.
 fn shell(p: &Placed, thickness: f64, filled: bool, density: f64) -> Body {
     let h = p.length / SLICES as f64;
-    let mut total = Body::default();
+    let mut total = Body { x: p.length / 2.0, ..Body::default() };
     for i in 0..SLICES {
         let x = i as f64 * h;
         let (a, b) = (p.radius_at(x), p.radius_at(x + h));
@@ -109,7 +109,9 @@ fn own(p: &Placed) -> Body {
         pitch: (b.pitch + b.m * spread / 2.0) * n,
     };
     let row = |one: Body, count: u32, spacing: f64| {
-        (0..count).fold(Body::default(), |t, i| t.plus(Body { x: one.x + i as f64 * spacing, ..one }))
+        // Starts in the middle of the row, where a part without mass stays: an override may give it some.
+        let middle = Body { x: one.x + count.saturating_sub(1) as f64 * spacing / 2.0, ..Body::default() };
+        (0..count).fold(middle, |t, i| t.plus(Body { x: one.x + i as f64 * spacing, ..one }))
     };
     let packed = |m: f64, r: f64| {
         replicate(Body {
@@ -150,7 +152,7 @@ fn own(p: &Placed) -> Body {
             let fillet = fillet_section(f.fillet_radius, p.body_radius) * f.planform.root() * f.fillet_density;
             let m = blade + tab + fillet;
             if m <= 0.0 {
-                return Body { x: p.x, ..Body::default() };
+                return Body { x: p.x + cx, ..Body::default() };
             }
             let x = (blade * cx + tab * (f.tab_offset + f.tab_length / 2.0) + fillet * f.planform.root() / 2.0) / m;
             let (root, span) = (f.planform.root().max(1e-9), f.planform.span().max(1e-9));
@@ -201,25 +203,20 @@ fn fillet_section(r: f64, body: f64) -> f64 {
     (outer.tan() * r * r - outer * r * r - inner * body * body).max(0.0)
 }
 
-/// Mass of one part including children, honouring overrides.
-fn subtree(l: &Layout, i: usize) -> Body {
-    let p = &l.parts[i];
-    let c = p.part;
-    let mut me = own(p);
-    let mut kids = (0..l.parts.len())
-        .filter(|&j| l.parts[j].parent == Some(i))
-        .fold(Body::default(), |t, j| t.plus(subtree(l, j)));
+/// Puts a part and its children together, honouring the part's overrides as OpenRocket does.
+fn assemble(c: &Component, front: f64, mut me: Body, mut kids: Body) -> Body {
     if let Some(m) = c.mass_override.value {
         if c.mass_override.with_children {
+            // The centre stays that of the part by itself, even though the mass covers the children.
             let all = me.plus(kids);
-            me = if all.m > 0.0 { all.with_mass(m) } else { Body { m, ..me } };
-            kids = Body::default();
+            me = Body { x: me.x, ..if all.m > 0.0 { all.with_mass(m) } else { Body { m, ..me } } };
+            kids = Body { x: kids.x, ..Body::default() };
         } else {
             me = if me.m > 0.0 { me.with_mass(m) } else { Body { m, ..me } };
         }
     }
     if let Some(x) = c.cg_override.value {
-        me.x = p.x + x;
+        me.x = front + x;
         if c.cg_override.with_children {
             kids.x = me.x;
         }
@@ -227,20 +224,24 @@ fn subtree(l: &Layout, i: usize) -> Body {
     me.plus(kids)
 }
 
+/// Mass of one part including children.
+fn subtree(l: &Layout, i: usize) -> Body {
+    let kids = (0..l.parts.len())
+        .filter(|&j| l.parts[j].parent == Some(i))
+        .fold(Body::default(), |t, j| t.plus(subtree(l, j)));
+    assemble(l.parts[i].part, l.parts[i].x, own(&l.parts[i]), kids)
+}
+
 /// Dry structure of the active stages.
 pub fn structure(l: &Layout, active: &[bool]) -> Body {
     let mut total = Body::default();
     for (si, stage) in l.rocket.stages.iter().enumerate().filter(|(i, _)| active[*i]) {
-        let mut s = (0..l.parts.len())
+        let parts = (0..l.parts.len())
             .filter(|&i| l.parts[i].stage == si && l.parts[i].parent.is_none())
             .fold(Body::default(), |t, i| t.plus(subtree(l, i)));
-        if let Some(m) = stage.mass_override.value.filter(|_| stage.mass_override.with_children) {
-            s = if s.m > 0.0 { s.with_mass(m) } else { Body { m, ..s } };
-        }
-        if let Some(x) = stage.cg_override.value.filter(|_| stage.cg_override.with_children) {
-            s.x = x + l.parts.iter().find(|p| p.stage == si).map_or(0.0, |p| p.x);
-        }
-        total = total.plus(s);
+        let front = l.parts.iter().find(|p| p.stage == si).map_or(0.0, |p| p.x);
+        // A stage has no mass of its own; one given to it sits at the centre of its parts.
+        total = total.plus(assemble(stage, front, Body { x: parts.x, ..Body::default() }, parts));
     }
     total
 }
@@ -266,5 +267,71 @@ pub fn motor(p: &Placed, overhang: f64, m: &crate::ThrustCurve, t: f64) -> Body 
         x: p.end() + overhang - m.length + m.cg_at(t),
         roll: n * mass * (r * r / 2.0 + spread),
         pitch: n * mass * ((3.0 * r * r + m.length * m.length) / 12.0 + spread / 2.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn total(stage: Component) -> Body {
+        let mut r = Rocket::example();
+        r.stages = vec![stage];
+        structure(&Layout::new(&r), &[true])
+    }
+
+    fn over(value: f64, with_children: bool) -> Override {
+        Override { value: Some(value), with_children }
+    }
+
+    /// Two tubes of 1 kg and 2 kg, each 1 m long: 3 kg at 1.1667 m.
+    fn stage() -> Component {
+        let mut s = Rocket::example().stages.remove(0);
+        let tube = s.children.iter().find(|c| matches!(c.kind, Kind::BodyTube { .. })).unwrap().clone();
+        s.children = [1.0, 2.0].map(|m| Component { length: 1.0, children: vec![], mass_override: over(m, false), ..tube.clone() }).into();
+        s
+    }
+
+    fn check(b: Body, m: f64, x: f64) {
+        assert!((b.m - m).abs() < 1e-9 && (b.x - x).abs() < 1e-9, "{b:?} is not {m} kg at {x} m");
+    }
+
+    #[test]
+    fn a_part_without_material_keeps_its_place() {
+        let mut s = stage();
+        s.children[0].mass_override = over(0.0, false);
+        let mut coupler = s.children[0].clone();
+        coupler.kind = Kind::Ring { kind: RingKind::Coupler, outer: None, inner: None, thickness: 0.0, count: 1, spacing: 0.0 };
+        (coupler.length, coupler.anchor, coupler.offset) = (0.2, Anchor::Bottom, 0.1);
+        coupler.mass_override = over(2.0, false);
+        s.children[0].children.push(coupler);
+        check(total(s), 4.0, (2.0 * 1.0 + 2.0 * 1.5) / 4.0);
+    }
+
+    #[test]
+    fn overrides_follow_openrocket() {
+        let x = 3.5 / 3.0;
+        check(total(stage()), 3.0, x);
+        let with = |m: Option<(f64, bool)>, cg: Option<(f64, bool)>| {
+            let mut s = stage();
+            s.mass_override = m.map_or(Override::default(), |(v, c)| over(v, c));
+            s.cg_override = cg.map_or(Override::default(), |(v, c)| over(v, c));
+            total(s)
+        };
+        // The cases of OpenRocket's testStageOverride.
+        check(with(Some((1.0, false)), None), 4.0, x);
+        check(with(Some((1.0, true)), None), 1.0, x);
+        check(with(Some((1.0, true)), Some((1.0, false))), 1.0, 1.0);
+        check(with(Some((1.0, false)), Some((1.0, true))), 4.0, 1.0);
+        check(with(Some((1.0, false)), Some((1.0, false))), 4.0, (3.5 + 1.0) / 4.0);
+        // A tube whose mass covers its children keeps its own centre.
+        let mut s = stage();
+        let mut weight = s.children[0].clone();
+        weight.kind = Kind::Mass { mass: 1.0, radius: 0.01 };
+        (weight.length, weight.anchor, weight.offset) = (0.1, Anchor::Top, 0.0);
+        weight.mass_override = Override::default();
+        s.children[0].children.push(weight);
+        s.children[0].mass_override = over(4.0, true);
+        check(total(s), 6.0, (4.0 * 0.5 + 2.0 * 1.5) / 6.0);
     }
 }
