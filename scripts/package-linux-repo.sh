@@ -1,5 +1,6 @@
 #!/bin/sh
-# Make the signed apt and dnf repository from the packages in dist/, in target/linux-repo.
+# Make the web site from site/ and the signed apt and dnf repository from the packages in dist/,
+# in target/linux-repo.
 # Needs only Docker. With --publish, put it on GitHub Pages (branch gh-pages of
 # shohei/RocketCraft, which holds only the latest version).
 # The signing key is made on the first run and kept outside the project:
@@ -18,6 +19,9 @@ mkdir -p "$out/apt/pool" "$out/rpm"
 cp dist/rocketcraft_"$version"-*.deb "$out/apt/pool/"
 cp dist/rocketcraft-"$version"-*.rpm "$out/rpm/"
 touch "$out/.nojekyll"
+# The download links carry the version, so make its GitHub release first.
+cp -R site/. "$out/"
+sed "s/@VERSION@/$version/g" site/index.html > "$out/index.html"
 cat > "$out/rocketcraft.repo" <<R
 [rocketcraft]
 name=RocketCraft
@@ -70,7 +74,7 @@ if [ "${1:-}" = --publish ]; then
     cd "$out"
     git init -q -b gh-pages
     git add -A
-    git -c user.name='Shohei Aoki' -c user.email=855816+shohei@users.noreply.github.com commit -q -m "RocketCraft $version for apt and dnf"
+    git -c user.name='Shohei Aoki' -c user.email=855816+shohei@users.noreply.github.com commit -q -m "RocketCraft $version site, apt and dnf"
     git push -q --force git@github.com:shohei/RocketCraft.git gh-pages
     rm -rf .git
 fi

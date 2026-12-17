@@ -37,7 +37,7 @@ cargo run --release -p rocketcraft-cli -- --help
 必要なツールはスクリプトの冒頭に書いてあります。
 Linux用パッケージ(`.deb` と `.rpm`、x86_64とarm64)は `scripts/package-linux.sh` で作ります。必要なのはDockerだけです。別のLinuxマシンでビルドするには、そのSSH名を `~/.config/rocketcraft/linux-host` に書きます。
 `scripts/package-all.sh` は両方を同時に実行します。
-続けて `scripts/package-linux-repo.sh --publish` を実行すると、署名してapt/dnfリポジトリに公開します。`~/.config/rocketcraft` の署名鍵が必要です。
+続けて `scripts/package-linux-repo.sh --publish` を実行すると、署名してapt/dnfリポジトリに公開します。`site/` の[Webサイト](https://shohei.github.io/RocketCraft/)も同時に公開します。サイトはGitHubリリースのファイルにリンクするので、先にリリースを作ってください。`~/.config/rocketcraft` の署名鍵が必要です。
 
 ## 使い方
 

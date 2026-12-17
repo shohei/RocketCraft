@@ -37,7 +37,7 @@ To build the distribution packages (a universal macOS `.dmg` and a Windows x64 `
 The required tools are listed at the top of the script.
 For the Linux packages (`.deb` and `.rpm`, x86_64 and arm64), run `scripts/package-linux.sh`. It needs only Docker. To build them on a faster Linux machine, put its SSH name in `~/.config/rocketcraft/linux-host`.
 `scripts/package-all.sh` runs both at the same time.
-Then `scripts/package-linux-repo.sh --publish` signs them and puts them in the apt and dnf repository. It needs the signing key in `~/.config/rocketcraft`.
+Then `scripts/package-linux-repo.sh --publish` signs them and puts them in the apt and dnf repository, together with the [web site](https://shohei.github.io/RocketCraft/) from `site/`. Make the GitHub release first, because the site links to its files. It needs the signing key in `~/.config/rocketcraft`.
 
 ## Usage
 
