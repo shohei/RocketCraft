@@ -69,7 +69,8 @@ th{font-weight:600;white-space:nowrap}
 .cmd div{display:flex;justify-content:space-between;align-items:center;gap:12px}
 pre{overflow-x:auto;background:var(--ink);color:#f2f3fb;border-radius:8px;padding:18px;margin:8px 0 0;font:14px/1.7 ui-monospace,Menlo,Consolas,monospace}
 button{font:600 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 16px;border:2px solid var(--ink);border-radius:8px;background:none;color:var(--ink);cursor:pointer}
-button:hover{background:#fff}
+button:hover{background:var(--peach)}
+.peach button:hover{background:#fff}
 .note{margin-top:28px}
 .note+.note{margin-top:12px}
 

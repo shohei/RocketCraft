@@ -126,6 +126,15 @@ When a newer release is out, **Update to x.y.z** appears at the top right. Click
 
 Do not build or ignite a motor, or launch a rocket, on the basis of these results alone. The built-in propellants use typical values, not measured ones. Follow the law and the rules of your launch site.
 
+## Citation
+
+If you use RocketCraft in a paper or report, please cite the version you used:
+
+> Aoki, S. (2026). *RocketCraft* (Version x.y.z) [Computer software]. https://github.com/shohei/RocketCraft
+
+**Cite this repository** on the GitHub page gives the same for the latest version as APA or BibTeX, from [CITATION.cff](CITATION.cff).
+Please also cite [openMotor](https://github.com/reilleya/openMotor) and [OpenRocket](https://github.com/openrocket/openrocket), whose calculations RocketCraft is based on.
+
 ## License
 
 (c) 2026 Shohei Aoki. Released under [GPL-3.0](LICENSE) (`GPL-3.0-only`).

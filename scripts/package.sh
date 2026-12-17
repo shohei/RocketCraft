@@ -5,6 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+grep -qx "version: $version" CITATION.cff || { echo "Set the version and date in CITATION.cff to $version" >&2; exit 1; }
 export MACOSX_DEPLOYMENT_TARGET=11.0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

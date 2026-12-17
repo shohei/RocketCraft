@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use RocketCraft in your work, please cite it as below. Please also cite openMotor and OpenRocket, whose calculations it is based on."
+type: software
+title: "RocketCraft"
+abstract: "A desktop app that combines solid rocket motor design with rocket flight simulation."
+authors:
+  - family-names: "Aoki"
+    given-names: "Shohei"
+version: 0.1.7
+date-released: 2026-12-17
+license: GPL-3.0-only
+url: "https://github.com/shohei/RocketCraft"
+repository-code: "https://github.com/shohei/RocketCraft"
+keywords:
+  - solid rocket motor
+  - internal ballistics
+  - rocket flight simulation
+  - six degrees of freedom
+references:
+  - type: software
+    title: "openMotor"
+    authors:
+      - family-names: "Reilley"
+        given-names: "Andrew"
+    url: "https://github.com/reilleya/openMotor"
+  - type: software
+    title: "OpenRocket"
+    authors:
+      - family-names: "Niskanen"
+        given-names: "Sampo"
+    url: "https://github.com/openrocket/openrocket"

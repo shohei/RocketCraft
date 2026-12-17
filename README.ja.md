@@ -126,6 +126,15 @@ OPENMOTOR_DIR=../openMotor OPENROCKET_DIR=../openrocket cargo test --workspace -
 
 計算結果だけを根拠に、モーターの製作・点火や打ち上げをしないでください。内蔵の推進薬は一般的な値で、実測値ではありません。法令と射場の規則に従ってください。
 
+## 引用
+
+論文や報告書でRocketCraftを使った場合は、使用したバージョンを入れて引用してください。
+
+> Aoki, S. (2026). *RocketCraft* (Version x.y.z) [Computer software]. https://github.com/shohei/RocketCraft
+
+GitHubのページの **Cite this repository** から、最新版の引用をAPAやBibTeXの形式でコピーできます([CITATION.cff](CITATION.cff))。
+計算の元になった [openMotor](https://github.com/reilleya/openMotor) と [OpenRocket](https://github.com/openrocket/openrocket) も、併せて引用してください。
+
 ## ライセンス
 
 (c) 2026 Shohei Aoki。[GPL-3.0](LICENSE)で公開しています(`GPL-3.0-only`)。
