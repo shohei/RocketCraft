@@ -65,13 +65,18 @@ else:
     print("TRAFFIC_TOKEN is not set: traffic was not recorded")
 
 # Summary
-totals, versions = defaultdict(int), defaultdict(int)
-for date, _, _, total in downloads:
+totals, versions, files = defaultdict(int), defaultdict(int), defaultdict(dict)
+for date, _, file, total in downloads:
     totals[date] += int(total)
+    files[date][file] = int(total)
 for _, version, _, total in now:
     versions[version] += int(total)
 dates = sorted(totals)
-daily = [[d, totals[d], f"{totals[d] - totals[p]:+}" if p else ""] for p, d in zip([None, *dates], dates)]
+# The change is counted file by file, so that deleting a release does not lower it.
+daily = [
+    [d, totals[d], sum(n - files[p].get(file, 0) for file, n in files[d].items()) if p else ""]
+    for p, d in zip([None, *dates], dates)
+]
 traffic = [r[:3] for r in read("traffic.csv")]
 by_number = sorted(versions.items(), key=lambda v: [int(n) if n.isdigit() else 0 for n in v[0].lstrip("v").split(".")], reverse=True)
 (out / "README.md").write_text(f"""# RocketCraft statistics
@@ -85,7 +90,7 @@ Downloads include automatic updates, repeated downloads and bots. Installs with 
 
 ## Downloads by day
 
-{table(["Date", "Total", "Change"], daily[:-31:-1])}
+{table(["Date", "Total", "New"], daily[:-31:-1])}
 
 ## Repository views
 
