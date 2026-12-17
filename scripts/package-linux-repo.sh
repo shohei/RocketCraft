@@ -23,6 +23,8 @@ cat > "$out/rocketcraft.repo" <<R
 name=RocketCraft
 baseurl=$url/rpm
 enabled=1
+# dnf would otherwise look for new versions only every 48 hours.
+metadata_expire=1h
 # The signed metadata holds the SHA-256 of each package.
 repo_gpgcheck=1
 gpgcheck=0
