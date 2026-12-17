@@ -15,10 +15,10 @@
 
 ```sh
 # Ubuntu, Debian
-curl -LO https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.4/rocketcraft_0.1.4-1_amd64.deb
-sudo apt install ./rocketcraft_0.1.4-1_amd64.deb
+curl -LO https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.5/rocketcraft_0.1.5-1_amd64.deb
+sudo apt install ./rocketcraft_0.1.5-1_amd64.deb
 # Fedora, RHEL
-sudo dnf install https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.4/rocketcraft-0.1.4-1.x86_64.rpm
+sudo dnf install https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.5/rocketcraft-0.1.5-1.x86_64.rpm
 ```
 
 arm64では `_arm64.deb` または `.aarch64.rpm` を使います。コマンド名は `rocketcraft` と `rocketcraft-cli` です。
@@ -37,7 +37,7 @@ Linux用パッケージ(`.deb` と `.rpm`、x86_64とarm64)は `scripts/package-
 ## 使い方
 
 1. **Motor**: グレインとノズルを編集するか、openMotorの `.ric` を開く。
-2. **Use in Rocket**: モーターを機体に搭載する。書き出しは不要。
+2. **Use in Rocket**: モーターを機体に搭載し、**Rocket** に移る。書き出しは不要。
 3. **Flight**: 結果を見る。以後モーターを編集すると、飛行も自動で再計算される。
 
 機体は **Rocket** で編集するか、OpenRocketの `.ork` を開きます。ファイルはドラッグ&ドロップでも開けます。
@@ -46,7 +46,7 @@ Linux用パッケージ(`.deb` と `.rpm`、x86_64とarm64)は `scripts/package-
 ### 静的燃焼試験
 
 **Motor > Static Test** で、時間と推力の列があるCSVを開きます。実測の推力曲線が理論曲線に重なり、トータルインパルス、燃焼時間、推力、比推力を並べて比較できます。
-**Fly Measured** で実測推力を使って飛行を計算し、**Save Measured .eng** で書き出します。推進薬質量、ケース、ノズルは設計の値を使います。
+読み込むと、このモーターの飛行は実測推力で計算されます。理論推力に戻すには **Fly on** を **Simulated thrust** にします。**Save Measured .eng** で実測データを書き出せます。推進薬質量、ケース、ノズルは設計の値を使います。
 単位は見出しから読み取ります(`s`、`ms`、`N`、`kN`、`kgf`、`lbf` など)。見出しがなければ、最初の2列を秒とニュートンとみなします。
 
 ### OpenRocket

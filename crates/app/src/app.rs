@@ -70,7 +70,7 @@ static MOTOR: &[Tab] = &[
             cmd("motor.limits", "Limits", "limits", "Safety limits and simulation settings.", |a| a.doc().part = MotorPart::Limits),
         ]),
         Group("Rocket", &[cmd("motor.install", "Use in Rocket", "install",
-            "Put this motor in the rocket and fly it. Later motor edits update the flight by themselves.", App::install)]),
+            "Put this motor in the rocket. Later motor edits update the flight by themselves.", App::install)]),
         Group("Export", &[SAVE_ENG]),
     ]),
     Tab("Manage", &[
@@ -91,8 +91,6 @@ static MOTOR: &[Tab] = &[
             cmd("test.show", "Compare", "limits", "Show the measured and simulated numbers side by side.", App::show_test),
             cmd("test.delete", "Remove", "delete", "Remove the static test from this motor.", App::delete_test),
         ]),
-        Group("Rocket", &[cmd("test.fly", "Fly Measured", "install",
-            "Put this motor in the rocket and fly it on the measured thrust.", App::fly_test)]),
         Group("Export", &[cmd("test.eng", "Save Measured .eng", "export",
             "Export the measured thrust as a RASP curve, with the propellant mass and case of this design.", App::export_test)]),
     ]),
@@ -244,7 +242,7 @@ impl App {
                 let text = String::from_utf8_lossy(&read()?).into_owned();
                 let m = ric::parse(&text, &stem)?;
                 self.add_motor(m);
-                self.say(format!("Opened motor {stem}. 'Use in Rocket' flies it."), false);
+                self.say(format!("Opened motor {stem}. 'Use in Rocket' installs it."), false);
             }
             "ork" => {
                 let import = ork::load(&read()?)?;
@@ -279,13 +277,13 @@ impl App {
                 let mut test = StaticTest::parse(&String::from_utf8_lossy(&read()?), &stem)?;
                 let d = self.doc();
                 let x = d.project.designs.get_mut(d.design).ok_or("Add the motor that was tested first")?;
-                test.fly = x.test.as_ref().is_some_and(|t| t.fly);
+                test.fly = true;
                 x.test = Some(test);
                 let name = x.motor.name.clone();
                 d.mark(format!("Open static test {stem}"), "import");
                 d.space = Space::Motor;
                 self.show_test();
-                self.say(format!("Static test of {name} loaded. 'Fly Measured' uses it in the rocket."), false);
+                self.say(format!("Static test of {name} loaded. Flights with this motor now use the measured thrust."), false);
             }
             _ => return Err("RocketCraft opens .rcraft, .ric, .ork, .eng, .rse and static test .csv files".into()),
         }
@@ -408,16 +406,6 @@ impl App {
             self.say("This motor has no static test", true);
         }
     }
-    fn fly_test(&mut self) {
-        match self.design().and_then(|x| x.test.as_mut()) {
-            None => self.say("This motor has no static test. Open its CSV file first.", true),
-            Some(t) => {
-                t.fly = true;
-                self.install();
-            }
-        }
-    }
-
     // ---- motors ----
 
     pub fn add_motor(&mut self, m: Motor) {
@@ -504,10 +492,12 @@ impl App {
         d.mark(format!("Delete motor {name}"), "delete");
     }
 
-    /// The bridge between the two halves: link the motor to a mount and go flying.
+    /// The bridge between the two halves: link the motor to a mount and show the rocket.
     pub fn install(&mut self) {
         let d = self.doc();
-        let Some(x) = d.project.designs.get(d.design) else { return self.say("Add a motor first", true) };
+        let Some(x) = d.project.designs.get(d.design) else {
+            return self.say("Add a motor first", true);
+        };
         let (key, name, dia) = (x.key(), x.motor.name.clone(), x.motor.hardware.case_diameter);
         let measured = x.test.as_ref().is_some_and(|t| t.fly);
         let estimate = x.motor.hardware.has_estimated_mass().then_some(x.motor.hardware.mass);
@@ -521,7 +511,7 @@ impl App {
         d.project.sims.iter_mut().filter(|s| s.config == config).for_each(|s| s.saved = None);
         d.config = config;
         d.mark(format!("Install {name}"), "install");
-        d.space = Space::Flight;
+        d.space = Space::Rocket;
         d.time = None;
         let place = d.project.rocket.find(mount).map_or(String::new(), |c| c.name.clone());
         match estimate {
@@ -530,7 +520,7 @@ impl App {
                 true,
             ),
             None if measured => self.say(format!("{name} is in '{place}' and flies on its measured thrust."), false),
-            None => self.say(format!("{name} is in '{place}'. Motor edits now update this flight."), false),
+            None => self.say(format!("{name} is in '{place}'. Motor edits now update the flight."), false),
         }
     }
 

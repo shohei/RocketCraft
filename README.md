@@ -15,10 +15,10 @@ The calculations of [openMotor](https://github.com/reilleya/openMotor) and [Open
 
 ```sh
 # Ubuntu, Debian
-curl -LO https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.4/rocketcraft_0.1.4-1_amd64.deb
-sudo apt install ./rocketcraft_0.1.4-1_amd64.deb
+curl -LO https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.5/rocketcraft_0.1.5-1_amd64.deb
+sudo apt install ./rocketcraft_0.1.5-1_amd64.deb
 # Fedora, RHEL
-sudo dnf install https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.4/rocketcraft-0.1.4-1.x86_64.rpm
+sudo dnf install https://github.com/shohei/RocketCraft-releases/releases/download/v0.1.5/rocketcraft-0.1.5-1.x86_64.rpm
 ```
 
 On arm64, use `_arm64.deb` or `.aarch64.rpm`. The commands are `rocketcraft` and `rocketcraft-cli`.
@@ -37,7 +37,7 @@ For the Linux packages (`.deb` and `.rpm`, x86_64 and arm64), run `scripts/packa
 ## Usage
 
 1. **Motor**: edit the grains and nozzle, or open an openMotor `.ric` file.
-2. **Use in Rocket**: install the motor in the rocket. No export is needed.
+2. **Use in Rocket**: install the motor in the rocket and go to **Rocket**. No export is needed.
 3. **Flight**: see the results. Later edits to the motor recalculate the flight automatically.
 
 Edit the airframe in **Rocket**, or open an OpenRocket `.ork` file. You can also open files by drag and drop.
@@ -46,7 +46,7 @@ A `.ric` file does not contain the case dimensions or mass, so RocketCraft fills
 ### Static tests
 
 In **Motor > Static Test**, open a CSV file with a time and a thrust column. The measured curve is drawn over the simulated one, with total impulse, burn time, thrust and Isp side by side.
-**Fly Measured** uses the measured thrust in the flight, and **Save Measured .eng** exports it. Propellant mass, case and nozzle are taken from the design.
+Flights with this motor then use the measured thrust; set **Fly on** to **Simulated thrust** to go back. **Save Measured .eng** exports it. Propellant mass, case and nozzle are taken from the design.
 Units are read from the headings (`s`, `ms`, `N`, `kN`, `kgf`, `lbf` and so on). Without headings, the first two columns are seconds and newtons.
 
 ### OpenRocket

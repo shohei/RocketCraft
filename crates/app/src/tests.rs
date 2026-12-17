@@ -55,7 +55,7 @@ fn a_new_motor_goes_to_the_rocket_in_one_click_and_stays_linked() {
     assert_eq!(doc(&h).project.designs[1].motor.grains.len(), 4);
     assert_eq!(apogee(&h), before, "not installed yet");
     click(&mut h, "Use in Rocket");
-    assert_eq!(doc(&h).space, Space::Flight);
+    assert_eq!(doc(&h).space, Space::Rocket);
     let four = apogee(&h);
     assert!(four > before * 1.1, "{four} {before}");
     // Editing the motor afterwards changes the flight without reinstalling.
@@ -168,20 +168,24 @@ fn a_static_test_is_compared_and_flown() {
     std::fs::write(&path, text).unwrap();
     let mut h = start(&[path.to_string_lossy().into_owned()]);
     std::fs::remove_file(&path).unwrap();
-    let before = apogee(&h);
+    let before = apogee(&start(&[]));
     h.get_by_label("Find burn");
     let b = doc(&h).burn().unwrap().clone();
     let measured = b.measured.as_ref().unwrap().as_ref().unwrap();
     assert!((measured.impulse() / (0.9 * curve.impulse()) - 1.0).abs() < 0.01);
-    (crate::app::ribbon(Space::Motor)[2].1[1].1[0].run)(h.state_mut());
-    settle(&mut h);
-    assert_eq!(doc(&h).space, Space::Flight);
+    // Opening the file is enough to fly the measured thrust.
+    click(&mut h, "Use in Rocket");
+    assert_eq!(doc(&h).space, Space::Rocket);
     assert!(apogee(&h) < before, "{} {before}", apogee(&h));
     assert!(doc(&h).config_choices()[0].1.contains("measured"));
     let i = h.state().current;
     let saved = serde_json::to_string(&h.state().docs[i].project).unwrap();
     assert!(serde_json::from_str::<rc_flight::project::Project>(&saved).unwrap() == doc(&h).project);
-    click(&mut h, "Undo");
+    h.key_press(Key::Num1);
+    settle(&mut h);
+    h.get_by_value("Measured thrust").click();
+    settle(&mut h);
+    click(&mut h, "Simulated thrust");
     assert_eq!(apogee(&h), before);
 }
 
