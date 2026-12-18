@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>RocketCraft: solid rocket motor design and flight simulator</title>
+<meta name="description" content="Free, open-source rocket simulator for macOS, Windows and Linux. Design a solid rocket motor, put it in your rocket and simulate the flight. Opens openMotor .ric and OpenRocket .ork files.">
+<link rel="canonical" href="https://shohei.github.io/RocketCraft/">
+<meta name="google-site-verification" content="oLCmadvYnHesuNd5faHw3q30wx-SCNFW52uWVojf5Eo">
+<meta name="robots" content="max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RocketCraft">
+<meta property="og:title" content="RocketCraft: solid rocket motor design and flight simulator">
+<meta property="og:description" content="Free, open-source rocket simulator for macOS, Windows and Linux. Design a solid rocket motor, put it in your rocket and simulate the flight. Opens openMotor .ric and OpenRocket .ork files.">
+<meta property="og:url" content="https://shohei.github.io/RocketCraft/">
+<meta property="og:image" content="https://shohei.github.io/RocketCraft/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://shohei.github.io/RocketCraft/#app",
+   "name": "RocketCraft",
+   "url": "https://shohei.github.io/RocketCraft/",
+   "description": "Free, open-source rocket simulator for macOS, Windows and Linux. Design a solid rocket motor, put it in your rocket and simulate the flight. Opens openMotor .ric and OpenRocket .ork files.",
+   "softwareVersion": "0.1.8",
+   "applicationCategory": "EngineeringApplication",
+   "operatingSystem": "macOS 11 or later, Windows, Linux",
+   "isAccessibleForFree": true,
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+   "image": "https://shohei.github.io/RocketCraft/img/og.png",
+   "screenshot": [
+    "https://shohei.github.io/RocketCraft/img/motor.webp",
+    "https://shohei.github.io/RocketCraft/img/rocket-step.webp",
+    "https://shohei.github.io/RocketCraft/img/flight-step.webp"
+   ],
+   "downloadUrl": "https://shohei.github.io/RocketCraft/#download",
+   "releaseNotes": "https://github.com/shohei/RocketCraft/releases/tag/v0.1.8",
+   "sameAs": [
+    "https://doi.org/10.5281/zenodo.25336398",
+    "https://github.com/shohei/RocketCraft"
+   ],
+   "author": {
+    "@type": "Person",
+    "name": "Shohei Aoki",
+    "url": "https://github.com/shohei"
+   }
+  },
+  {
+   "@type": "VideoObject",
+   "name": "RocketCraft Tutorial",
+   "description": "A whole RocketCraft project in 20 steps, from editing the motor to the flight and a static test.",
+   "thumbnailUrl": "https://i.ytimg.com/vi/mKC5-bjYEUs/maxresdefault.jpg",
+   "uploadDate": "2026-12-16T23:17:13-08:00",
+   "duration": "PT4M9S",
+   "embedUrl": "https://www.youtube.com/embed/mKC5-bjYEUs",
+   "url": "https://www.youtube.com/watch?v=mKC5-bjYEUs",
+   "about": {
+    "@id": "https://shohei.github.io/RocketCraft/#app"
+   }
+  }
+ ]
+}
+</script>
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="in">
+    <nav>
+      <a class="name" href="./"><img src="img/icon.svg" width="38" height="38" alt="">RocketCraft</a>
+      <a href="#features">Features</a>
+      <a href="#tutorial">Tutorial</a>
+      <a href="#accuracy">Accuracy</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/shohei/RocketCraft">GitHub</a>
+    </nav>
+    <div class="lead">
+      <div>
+        <h1>Design a solid rocket motor and simulate its flight in one app</h1>
+        <p>RocketCraft is a desktop app that joins solid motor design with rocket flight simulation. Change a grain, and the flight is calculated again.</p>
+        <div class="go"><a class="btn" id="main" href="#download">Download</a><a class="btn line" href="https://github.com/shohei/RocketCraft">Source on GitHub</a></div>
+        <small>Version 0.1.8. Free and open source, for macOS, Windows and Linux.</small>
+      </div>
+      <img src="img/rocket.svg" width="640" height="850" alt="">
+    </div>
+    <div class="under"><img class="shot" src="img/motor.webp" fetchpriority="high" width="2160" height="1362" alt="The Motor workspace: a cutaway of a burning motor above its thrust curve"></div>
+  </div>
+</header>
+<main>
+  <section id="features">
+    <div class="in">
+      <div class="intro"><h2>From grain to apogee</h2><p>Three workspaces share one project, so nothing has to be exported from one program and loaded into the next.</p></div>
+      <div class="step">
+        <div class="t"><h3>Motor: internal ballistics</h3><p>Set the grains, nozzle, propellant and case. See thrust, pressure, Kn and mass flux, and play the burn in a 3D cutaway. <b>Use in Rocket</b> installs the motor.</p></div>
+        <img class="shot" src="img/motor-step.webp" width="1500" height="959" loading="lazy" alt="The Motor workspace: a cutaway of a burning motor above its thrust curve">
+      </div>
+      <div class="step">
+        <div class="t"><h3>Rocket: airframe and stability</h3><p>Build the airframe from nose cone to fins, or open an OpenRocket design. Centre of gravity, centre of pressure and stability are shown on the model as you edit.</p></div>
+        <img class="shot" src="img/rocket-step.webp" width="1500" height="959" loading="lazy" alt="The Rocket workspace: a rocket cutaway with its CG and CP marked">
+      </div>
+      <div class="step">
+        <div class="t"><h3>Flight: six-degree-of-freedom simulation</h3><p>Simulate the flight with wind, recovery and staging. Read apogee, speed and landing distance, plot any result and export it to CSV.</p></div>
+        <img class="shot" src="img/flight-step.webp" width="1500" height="955" loading="lazy" alt="The Flight workspace: altitude over time, with an apogee of 2370 m">
+      </div>
+    </div>
+  </section>
+  <section class="peach" id="tutorial">
+    <div class="in watch">
+      <div class="t"><h2>RocketCraft tutorial in four minutes</h2><p>The video goes through a whole project in 20 steps, from editing the motor to the flight and a static test. It was made with version 0.1.5, so some screens have changed a little.</p></div>
+      <a class="video" href="https://www.youtube.com/watch?v=mKC5-bjYEUs" aria-label="Play the RocketCraft tutorial (4 min 9 s, YouTube)"><img src="img/tutorial.webp" width="1280" height="720" loading="lazy" alt=""><span><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg></span></a>
+    </div>
+    <div class="in two">
+      <div><h3>Compare with a static test</h3><p>Open the thrust curve you measured as a CSV file. It is drawn over the simulated one, with total impulse, burn time and Isp side by side, and your flights can use the measured thrust.</p></div>
+      <div><h3>Keep your openMotor and OpenRocket files</h3><p>Open and save openMotor <code>.ric</code> motors and OpenRocket <code>.ork</code> rockets. Export the thrust curve as an .eng file for other simulators.</p></div>
+      <div><h3>Work from the command line</h3><p><code>rocketcraft-cli</code> connects motor and rocket in the same way, for scripts and parameter studies.</p></div>
+    </div>
+  </section>
+  <section class="night" id="accuracy">
+    <div class="in">
+      <h2>Checked against the originals</h2>
+      <div class="figs">
+      <div><b>0.16%</b><span>average difference in apogee from OpenRocket 26.11 beta, over 41 of its example flights</span></div>
+      <div><b>0.52%</b><span>largest difference in apogee among those flights</span></div>
+      <div><b>0.86%</b><span>largest difference from openMotor, over 18 of its test motors</span></div>
+      </div>
+      <p>The calculations of <a href="https://github.com/reilleya/openMotor">openMotor</a> and <a href="https://github.com/openrocket/openrocket">OpenRocket</a> are rewritten in Rust. These figures show agreement with that software, not with real flights.</p>
+      <p>Strap-on boosters, pods, tube fins and OpenRocket extensions are not supported. The <a href="https://github.com/shohei/RocketCraft#not-supported">README</a> has the details.</p>
+    </div>
+  </section>
+  <section>
+    <div class="in">
+      <h2>Supported files</h2>
+      <table>
+        <tr><th>Format</th><th>Read</th><th>Write</th></tr>
+        <tr><td>RocketCraft project <code>.rcraft</code></td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>openMotor <code>.ric</code></td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>OpenRocket <code>.ork</code></td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>Thrust curve <code>.eng</code></td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>Thrust curve <code>.rse</code></td><td>Yes</td><td>No</td></tr>
+        <tr><td>CSV</td><td>Static test thrust</td><td>Burn and flight results</td></tr>
+      </table>
+    </div>
+  </section>
+  <section class="peach" id="download">
+    <div class="in">
+      <h2>Download RocketCraft 0.1.8</h2>
+      <div class="get">
+        <div><h3>macOS</h3><p>macOS 11 or later, on Apple silicon and Intel.</p><a class="btn" id="mac" data-main="Download for macOS" href="https://github.com/shohei/RocketCraft/releases/download/v0.1.8/RocketCraft-0.1.8-macos-universal.dmg">Download .dmg</a></div>
+        <div><h3>Windows</h3><p>Windows on x64. Unpack the ZIP file and start RocketCraft.exe.</p><a class="btn" id="win" data-main="Download for Windows" href="https://github.com/shohei/RocketCraft/releases/download/v0.1.8/RocketCraft-0.1.8-windows-x64.zip">Download .zip</a></div>
+      </div>
+      <h3>Linux</h3>
+      <p>For x86_64 and arm64. Later versions arrive with your normal system updates.</p>
+      <div class="cmd"><div><b>Ubuntu, Debian</b><button data-copy="deb" data-done="Copied">Copy</button></div><pre id="deb">sudo curl -fsSLo /usr/share/keyrings/rocketcraft.gpg https://shohei.github.io/RocketCraft/rocketcraft.gpg
+echo "deb [signed-by=/usr/share/keyrings/rocketcraft.gpg] https://shohei.github.io/RocketCraft/apt stable main" | sudo tee /etc/apt/sources.list.d/rocketcraft.list
+sudo apt update
+sudo apt install rocketcraft</pre></div>
+      <div class="cmd"><div><b>Fedora, RHEL 9</b><button data-copy="rpm" data-done="Copied">Copy</button></div><pre id="rpm">sudo curl -fsSLo /etc/yum.repos.d/rocketcraft.repo https://shohei.github.io/RocketCraft/rocketcraft.repo
+sudo dnf install rocketcraft</pre></div>
+      <p class="note">The macOS and Windows packages are not signed for distribution, so your system may warn you the first time. On macOS, allow the app under System Settings &gt; Privacy &amp; Security.</p>
+      <p class="note">All files and release notes are on <a href="https://github.com/shohei/RocketCraft/releases/latest">GitHub Releases</a>.</p>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="in">
+    <p>Do not build or ignite a motor, or launch a rocket, on the basis of these results alone. The built-in propellants use typical values, not measured ones. Follow the law and the rules of your launch site.</p>
+    <p>Released under <a href="https://github.com/shohei/RocketCraft/blob/main/LICENSE">GPL-3.0</a>. RocketCraft is a derivative work of openMotor and OpenRocket, and is not affiliated with either project.</p>
+    <p>(c) 2026 Shohei Aoki</p>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>

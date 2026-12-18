@@ -1,0 +1,10 @@
+[rocketcraft]
+name=RocketCraft
+baseurl=https://shohei.github.io/RocketCraft/rpm
+enabled=1
+# dnf would otherwise look for new versions only every 48 hours.
+metadata_expire=1h
+# The signed metadata holds the SHA-256 of each package.
+repo_gpgcheck=1
+gpgcheck=0
+gpgkey=https://shohei.github.io/RocketCraft/rocketcraft.asc

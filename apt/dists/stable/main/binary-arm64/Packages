@@ -1,0 +1,20 @@
+Package: rocketcraft
+Architecture: arm64
+Version: 0.1.8-1
+Priority: optional
+Section: science
+Maintainer: Shohei Aoki <shohei@users.noreply.github.com>
+Installed-Size: 19699
+Depends: libc6 (>= 2.28), libegl1, libgl1, libwayland-client0, libwayland-egl1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0
+Recommends: xdg-desktop-portal, fonts-noto-cjk
+Filename: pool/rocketcraft_0.1.8-1_arm64.deb
+Size: 9466348
+MD5sum: 4ab229488ed4e6c335cd9d7c73358b60
+SHA1: 892e8d67addd32f756a50ee29edbff7ceafde8fa
+SHA256: 0a954131c502ba960aeab9c9e37103bc4b7e7b6090210f61275f221bbc488919
+SHA512: b876692b9076ce3e773f42a8ce9d5d9b2036c24f86a64f2ebb171606805e86430ab0ac2671c28c751072326ee8987b0c4e1c6f42c3f92022dd93ae69d2fd68f2
+Homepage: https://github.com/shohei/RocketCraft
+Description: Integrated solid-motor and rocket flight design
+ Design solid rocket motors, put them in a rocket and simulate the flight.
+ Includes the desktop app (rocketcraft) and a command line (rocketcraft-cli).
+
