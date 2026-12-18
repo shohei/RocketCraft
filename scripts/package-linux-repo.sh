@@ -22,8 +22,7 @@ cp dist/rocketcraft-"$version"-*.rpm "$out/rpm/"
 touch "$out/.nojekyll"
 # The download links carry the version, so make its GitHub release first.
 cp -R site/. "$out/"
-released=$(sed -n 's/^date-released: \(....\).*/\1/p' CITATION.cff)
-sed "s/@VERSION@/$version/g; s/@YEAR@/$released/g" site/index.html > "$out/index.html"
+sed "s/@VERSION@/$version/g" site/index.html > "$out/index.html"
 sed "s/@DATE@/$(date -u +%F)/" site/sitemap.xml > "$out/sitemap.xml"
 cat > "$out/rocketcraft.repo" <<R
 [rocketcraft]
