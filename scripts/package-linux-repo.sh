@@ -1,12 +1,53 @@
 #!/bin/sh
 # Make the web site from site/ and the signed apt and dnf repository from the packages in dist/,
 # in target/linux-repo.
-# Needs only Docker. With --publish, put it on GitHub Pages (branch gh-pages of
+# Needs Docker. With --publish, put it on GitHub Pages (branch gh-pages of
 # shohei/RocketCraft, which holds only the latest version).
+# With --publish-site, put only the web site there, for the version that is already published.
+# That needs neither Docker, the packages nor the signing key.
 # The signing key is made on the first run and kept outside the project:
 # back it up, because installed copies accept updates only from this key.
 set -eu
 cd "$(dirname "$0")/.."
+remote=git@github.com:shohei/RocketCraft.git
+commit() {
+    git -c user.name='Shohei Aoki' -c user.email=855816+shohei@users.noreply.github.com commit -q -m "$1"
+}
+# The download links carry the version, so make its GitHub release first.
+make_site() {
+    cp -R site/. "$1/"
+    sed "s/@VERSION@/$version/g" site/index.html > "$1/index.html"
+    sed "s/@DATE@/$(date -u +%F)/" site/sitemap.xml > "$1/sitemap.xml"
+}
+
+case "${1:-}" in
+''|--publish) ;;
+--publish-site)
+    out=target/site
+    rm -rf "$out"
+    # Leave out the packages: they stay as they are and need no download.
+    git clone -q --depth 1 --filter=blob:none --no-checkout -b gh-pages "$remote" "$out"
+    git -C "$out" sparse-checkout set --no-cone '/*' '!/apt/' '!/rpm/'
+    git -C "$out" checkout -q
+    version=$(git -C "$out" ls-tree --name-only HEAD apt/pool/ | sed -n 's|.*/rocketcraft_\(.*\)-[^-]*_amd64\.deb$|\1|p')
+    [ -n "$version" ] || { echo "No published version in the apt repository" >&2; exit 1; }
+    git -C "$out" rm -rq -- . ':!apt' ':!rpm' ':!rocketcraft.*' ':!.nojekyll'
+    make_site "$out"
+    cd "$out"
+    git add -A
+    if git diff --cached --quiet; then
+        echo "The web site is already up to date"
+        exit
+    fi
+    git diff --cached --stat
+    commit "RocketCraft $version site"
+    git push -q origin gh-pages
+    echo "Published the web site for $version"
+    exit
+    ;;
+*) echo "Usage: $0 [--publish | --publish-site]" >&2; exit 2 ;;
+esac
+
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 grep -qx "version: $version" CITATION.cff || { echo "Set the version and date in CITATION.cff to $version" >&2; exit 1; }
 keys="${ROCKETCRAFT_KEYS:-$HOME/.config/rocketcraft}"
@@ -20,10 +61,7 @@ mkdir -p "$out/apt/pool" "$out/rpm"
 cp dist/rocketcraft_"$version"-*.deb "$out/apt/pool/"
 cp dist/rocketcraft-"$version"-*.rpm "$out/rpm/"
 touch "$out/.nojekyll"
-# The download links carry the version, so make its GitHub release first.
-cp -R site/. "$out/"
-sed "s/@VERSION@/$version/g" site/index.html > "$out/index.html"
-sed "s/@DATE@/$(date -u +%F)/" site/sitemap.xml > "$out/sitemap.xml"
+make_site "$out"
 cat > "$out/rocketcraft.repo" <<R
 [rocketcraft]
 name=RocketCraft
@@ -76,7 +114,7 @@ if [ "${1:-}" = --publish ]; then
     cd "$out"
     git init -q -b gh-pages
     git add -A
-    git -c user.name='Shohei Aoki' -c user.email=855816+shohei@users.noreply.github.com commit -q -m "RocketCraft $version site, apt and dnf"
-    git push -q --force git@github.com:shohei/RocketCraft.git gh-pages
+    commit "RocketCraft $version site, apt and dnf"
+    git push -q --force "$remote" gh-pages
     rm -rf .git
 fi
