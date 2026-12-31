@@ -1,6 +1,6 @@
 # RocketCraft statistics
 
-Recorded once a day by `.github/workflows/stats.yml`, last on 2026-12-30 (UTC).
+Recorded once a day by `.github/workflows/stats.yml`, last on 2026-12-31 (UTC).
 Downloads include automatic updates, repeated downloads and bots. Installs with apt and dnf are not counted.
 
 ## Downloads by version
@@ -14,6 +14,7 @@ Downloads include automatic updates, repeated downloads and bots. Installs with 
 
 | Date | Total | New |
 | --- | --- | --- |
+| 2026-12-31 | 30 | 0 |
 | 2026-12-30 | 30 | 0 |
 | 2026-12-29 | 30 | 0 |
 | 2026-12-28 | 30 | 1 |
@@ -33,6 +34,8 @@ Downloads include automatic updates, repeated downloads and bots. Installs with 
 
 | Date | Views | Visitors |
 | --- | --- | --- |
+| 2026-12-30 | 2 | 1 |
+| 2026-12-29 | 0 | 0 |
 | 2026-12-28 | 0 | 0 |
 | 2026-12-27 | 0 | 0 |
 | 2026-12-26 | 0 | 0 |
